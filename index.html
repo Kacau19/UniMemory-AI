@@ -1429,12 +1429,12 @@
         if (apiKey) {
           generateGradeNarratives(activeGrades);
         } else {
-          // No API key — fill placeholders with rule-based text
+          // No API key — show prompt to configure
           for (const g of activeGrades) {
             const el = document.getElementById('tl-narr-' + g.grade);
             if (el) {
               el.classList.remove('loading');
-              el.innerHTML = `<div class="tl-narr-label">📝 这一年的你</div>${buildFallbackNarrative(g)}`;
+              el.innerHTML = `<div class="tl-narr-label">📝 这一年的你</div>配置 API Key 后解锁${g.label}专属叙事 ✨`;
             }
           }
         }
@@ -1489,7 +1489,7 @@
           } catch (e) {
             console.warn('Narrative failed for ' + g.label, e);
             el.classList.remove('loading');
-            el.innerHTML = `<div class="tl-narr-label">📝 这一年的你</div>${buildFallbackNarrative(g)}`;
+            el.innerHTML = `<div class="tl-narr-label">📝 这一年的你</div>生成失败，请检查 API Key 是否有效`;
           }
         });
         await Promise.allSettled(promises);
