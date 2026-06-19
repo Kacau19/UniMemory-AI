@@ -28,8 +28,13 @@ class ReusableTCPServer(socketserver.TCPServer):
 try:
     with ReusableTCPServer(("", PORT), Handler) as httpd:
         url = f"http://localhost:{PORT}"
-        print(f"\n  UniMemory AI 已启动 → {url}")
-        print("  按 Ctrl+C 关闭服务器\n")
+        print("")
+        print("  ======================================")
+        print("       UniMemory AI")
+        print(f"       已启动 -> {url}")
+        print("       按 Ctrl+C 关闭")
+        print("  ======================================")
+        print("")
         webbrowser.open(url)
         httpd.serve_forever()
 except OSError as e:
