@@ -583,6 +583,28 @@
       background: #f0f6ff;
     }
 
+    /* ── API Key Modal ── */
+    .modal-overlay {
+      display: none;
+      position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(0,0,0,0.4);
+      z-index: 999;
+      justify-content: center; align-items: center;
+    }
+    .modal-overlay.active { display: flex; }
+    .modal-box {
+      background: #fff; border-radius: 16px; padding: 28px 28px 22px;
+      max-width: 420px; width: 90%; box-shadow: 0 8px 32px rgba(0,0,0,0.15);
+    }
+    .modal-box h3 { font-size: 18px; margin-bottom: 6px; }
+    .modal-box .modal-desc { font-size: 13px; color: var(--text-secondary); margin-bottom: 16px; }
+    .modal-box input, .modal-box select {
+      width: 100%; padding: 9px 12px; border: 1px solid var(--border);
+      border-radius: 8px; font-size: 13px; font-family: inherit; margin-bottom: 10px;
+    }
+    .modal-box .modal-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 6px; }
+    .modal-box .modal-link { font-size: 11px; color: var(--accent); }
+
     /* ── Fallback input — hidden via inline style, not display:none ── */
 
     /* ── Tooltip ── */
@@ -752,6 +774,23 @@
 
   </div>
 
+  <!-- API Key Modal -->
+  <div class="modal-overlay" id="apiModal">
+    <div class="modal-box">
+      <h3>🔑 配置 API Key</h3>
+      <p class="modal-desc">生成时间线叙事和大学回忆需要 DeepSeek API。<br>免费注册 👉 <a href="https://platform.deepseek.com" target="_blank" class="modal-link">platform.deepseek.com</a>（新用户送 500 万 token）</p>
+      <select id="modalProvider">
+        <option value="deepseek">DeepSeek</option>
+        <option value="openai">OpenAI</option>
+      </select>
+      <input type="password" id="modalKeyInput" placeholder="sk-...">
+      <div class="modal-actions">
+        <button class="btn btn-outline btn-sm" id="btnModalSkip">稍后配置</button>
+        <button class="btn btn-primary btn-sm" id="btnModalSave">保存并继续</button>
+      </div>
+    </div>
+  </div>
+
   <script>
     (function () {
       /* ================================================================
@@ -884,11 +923,34 @@
       // Trigger initial hint
       apiProvider.dispatchEvent(new Event('change'));
 
-      // No API key — show settings panel and guide user
+      // API Key Modal
+      const apiModal = document.getElementById('apiModal');
+      const modalKeyInput = document.getElementById('modalKeyInput');
+      const btnModalSave = document.getElementById('btnModalSave');
+      const btnModalSkip = document.getElementById('btnModalSkip');
+
+      btnModalSave.addEventListener('click', () => {
+        const key = modalKeyInput.value.trim();
+        if (!key) { alert('请粘贴 API Key'); return; }
+        apiKey = key;
+        apiStatus.textContent = '✅ Key 已就绪';
+        apiStatus.style.color = '#34c759';
+        btnMemoir.textContent = '🤖 AI 生成大学回忆';
+        apiModal.classList.remove('active');
+        btnGenerate.disabled = false;
+      });
+
+      btnModalSkip.addEventListener('click', () => {
+        apiModal.classList.remove('active');
+        btnGenerate.disabled = false;  // allow timeline view without AI
+        btnMemoir.textContent = '✨ 生成大学回忆（无 AI）';
+      });
+
+      // No API key — settings panel shown by default
       apiSettings.style.display = 'block';
       btnApiToggle.textContent = '⚙️ 收起设置';
-      apiStatus.textContent = '👆 请先粘贴 DeepSeek API Key 并点击保存（免费注册：platform.deepseek.com）';
-      apiStatus.style.color = '#e67e22';
+      apiStatus.textContent = '👆 也可在此处配置 API Key（免费注册：platform.deepseek.com）';
+      apiStatus.style.color = 'var(--text-secondary)';
       btnMemoir.textContent = '🔑 请先配置 API Key';
 
       /* ================================================================
@@ -1124,8 +1186,13 @@
         scanNote.textContent = effectiveMode === 'native'
           ? `✅ 递归扫描完成 · ${meaningful} 个有效文件`
           : `⚠️ 兼容模式 · ${meaningful} 个有效文件（噪音已过滤）`;
-        btnGenerate.disabled = files.length === 0;
+        btnGenerate.disabled = !apiKey;  // disable until key is configured
         renderFileTable();
+
+        // Show API key modal if not configured
+        if (!apiKey) {
+          apiModal.classList.add('active');
+        }
       }
 
       /* ================================================================
