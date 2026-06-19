@@ -15,9 +15,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     }
 
     def do_GET(self):
-        # Redirect / to uni-file.html
+        # Redirect / to index.html
         if self.path == '/' or self.path == '':
-            self.path = '/uni-file.html'
+            self.path = '/index.html'
         return super().do_GET()
 
 
@@ -28,7 +28,7 @@ class ReusableTCPServer(socketserver.TCPServer):
 try:
     with ReusableTCPServer(("", PORT), Handler) as httpd:
         url = f"http://localhost:{PORT}"
-        print(f"\n  UniMemory · File 已启动 → {url}")
+        print(f"\n  UniMemory AI 已启动 → {url}")
         print("  按 Ctrl+C 关闭服务器\n")
         webbrowser.open(url)
         httpd.serve_forever()
