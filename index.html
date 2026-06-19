@@ -717,7 +717,7 @@
       <div id="memoirContainer">
         <div class="empty-state">
           <div class="empty-icon">📝</div>
-          <div>选择文件夹并查看时间线后，点击「生成大学回忆」</div>
+          <div>先点右上角 ⚙️ 设置填入 API Key → 选择文件夹 → 查看时间线 → 生成大学回忆</div>
         </div>
       </div>
     </div>
@@ -884,10 +884,12 @@
       // Trigger initial hint
       apiProvider.dispatchEvent(new Event('change'));
 
-      // Key already configured — show status
-      apiStatus.textContent = '💡 请填入 API Key 后点击保存';
-      apiStatus.style.color = '#34c759';
-      btnMemoir.textContent = '🤖 AI 生成大学回忆';
+      // No API key — show settings panel and guide user
+      apiSettings.style.display = 'block';
+      btnApiToggle.textContent = '⚙️ 收起设置';
+      apiStatus.textContent = '👆 请先粘贴 DeepSeek API Key 并点击保存（免费注册：platform.deepseek.com）';
+      apiStatus.style.color = '#e67e22';
+      btnMemoir.textContent = '🔑 请先配置 API Key';
 
       /* ================================================================
          Feature detection
