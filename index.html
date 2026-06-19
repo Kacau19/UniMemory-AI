@@ -2031,7 +2031,7 @@
             const prefix = sm[1];
             if (schoolBlacklist.has(prefix)) continue;
             if (schoolBlacklist.has(fullMatch.slice(0, 2))) continue;
-            // Dedup: if "河海大学大学" → normalize to "河海大学"
+            // Dedup: repeated 大学 suffix → normalize
             const clean = candidate.replace(/(大学|学院)\1+/, '$1');
             schoolFreq.set(clean, (schoolFreq.get(clean) || 0) + 1);
           }
@@ -2065,7 +2065,7 @@
             nameFreq.set(full, (nameFreq.get(full) || 0) + 1);
           }
 
-          // Name markers in content: "姓名：石一锐" "学生 石一锐"
+          // Name markers in content: "姓名：张三" "学生 李四"
           const nmRe = /(?:姓名|学生|作者|申请人|答辩人|撰写人)[：:\s]+([一-鿿]{2,3})(?:\s|$|，|。|,|\.)/g;
           let nm;
           while ((nm = nmRe.exec(text)) !== null) {
