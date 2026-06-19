@@ -1,0 +1,2705 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>UniMemory · File</title>
+  <style>
+    :root {
+      --bg: #f5f5f7;
+      --card-bg: #ffffff;
+      --text: #1d1d1f;
+      --text-secondary: #6e6e73;
+      --border: #e5e5ea;
+      --accent: #0071e3;
+      --accent-hover: #0077ed;
+      --radius: 14px;
+      --shadow: 0 1px 3px rgba(0,0,0,0.05), 0 4px 12px rgba(0,0,0,0.04);
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      padding: 40px 20px 80px;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 960px;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    /* ── Header ── */
+    .header {
+      text-align: center;
+      padding: 10px 0 6px;
+    }
+    .header h1 {
+      font-size: 28px;
+      font-weight: 600;
+      letter-spacing: -0.3px;
+      color: var(--text);
+    }
+    .header .subtitle {
+      font-size: 14px;
+      color: var(--text-secondary);
+      margin-top: 4px;
+    }
+
+    /* ── Cards ── */
+    .card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px 24px;
+      box-shadow: var(--shadow);
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .card-title {
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .card-meta {
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    /* ── Buttons ── */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 16px;
+      font-size: 14px;
+      font-weight: 500;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.15s;
+      font-family: inherit;
+      white-space: nowrap;
+    }
+    .btn-primary {
+      background: var(--accent);
+      color: #fff;
+    }
+    .btn-primary:hover:not(:disabled) { background: var(--accent-hover); }
+    .btn-outline {
+      background: var(--card-bg);
+      color: var(--accent);
+      border: 1px solid var(--accent);
+    }
+    .btn-outline:hover { background: #f0f4ff; }
+    .btn:active:not(:disabled) { transform: scale(0.97); }
+    .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    /* ── Folder path ── */
+    .folder-path {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 14px;
+      background: #f9f9fb;
+      border-radius: 8px;
+      font-size: 13px;
+      color: var(--text-secondary);
+      min-height: 40px;
+      word-break: break-all;
+      border: 1px dashed var(--border);
+    }
+    .folder-path.selected {
+      color: var(--text);
+      border-color: transparent;
+      background: #f3f8fe;
+    }
+    .folder-path .icon { font-size: 18px; flex-shrink: 0; }
+
+    /* ── Scan progress ── */
+    .scan-progress {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 14px;
+      font-size: 13px;
+      color: var(--accent);
+      animation: pulse 1.2s ease-in-out infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.4; }
+    }
+    .spinner {
+      width: 16px; height: 16px;
+      border: 2px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.6s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Table ── */
+    .table-wrap {
+      overflow-x: auto;
+      max-height: 460px;
+      overflow-y: auto;
+    }
+    .table-wrap::-webkit-scrollbar { width: 6px; height: 6px; }
+    .table-wrap::-webkit-scrollbar-thumb {
+      background: #ccc;
+      border-radius: 3px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    thead {
+      position: sticky;
+      top: 0;
+      z-index: 1;
+    }
+    th {
+      text-align: left;
+      padding: 10px 12px;
+      font-weight: 600;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: var(--text-secondary);
+      background: #fafafa;
+      border-bottom: 2px solid var(--border);
+      white-space: nowrap;
+      user-select: none;
+    }
+    th.sortable {
+      cursor: pointer;
+    }
+    th.sortable:hover { color: var(--accent); }
+    th .sort-arrow { margin-left: 4px; font-size: 10px; }
+
+    td {
+      padding: 9px 12px;
+      border-bottom: 1px solid #f0f0f0;
+      white-space: nowrap;
+    }
+    tr:hover td { background: #fafbfd; }
+
+    .col-icon   { width: 32px; text-align: center; }
+    .col-name   { min-width: 160px; }
+    .col-path   { min-width: 120px; color: var(--text-secondary); font-size: 12px; }
+    .col-create { min-width: 130px; }
+    .col-modify { min-width: 130px; }
+
+    .file-icon   { font-size: 18px; }
+    .file-name   { font-weight: 500; }
+    .file-dir    { color: #3b82f6; }
+    .unavailable { color: #bbb; font-size: 12px; }
+
+    /* ── Empty state ── */
+    .empty-state {
+      text-align: center;
+      padding: 36px 16px;
+      color: var(--text-secondary);
+      font-size: 13px;
+    }
+    .empty-state .empty-icon {
+      font-size: 36px;
+      margin-bottom: 10px;
+      opacity: 0.4;
+    }
+
+    /* ── Divider ── */
+    .divider {
+      height: 1px;
+      background: var(--border);
+      margin: 8px 0;
+    }
+
+    /* ═══════════════════════════════════════════
+       Timeline — Product-grade layout
+       ═══════════════════════════════════════════ */
+
+    /* ── Summary bar ── */
+    .tl-summary {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-bottom: 18px;
+    }
+    .tl-stat {
+      flex: 1 1 auto;
+      min-width: 80px;
+      text-align: center;
+      padding: 12px 8px;
+      background: #f8fafc;
+      border-radius: 10px;
+    }
+    .tl-stat .tl-stat-num  { font-size: 22px; font-weight: 700; color: var(--text); }
+    .tl-stat .tl-stat-label { font-size: 11px; color: var(--text-secondary); margin-top: 2px; }
+
+    /* ── Container ── */
+    .tl-scroll {
+      max-height: 520px;
+      overflow-y: auto;
+    }
+    .tl-scroll::-webkit-scrollbar { width: 5px; }
+    .tl-scroll::-webkit-scrollbar-thumb { background: #ccc; border-radius: 3px; }
+
+    /* ── Year cards stack ── */
+    .tl-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 0;
+      position: relative;
+      padding-left: 28px;
+    }
+    /* Vertical connector between cards */
+    .tl-stack::before {
+      content: '';
+      position: absolute;
+      left: 13px; top: 16px; bottom: 16px;
+      width: 2px;
+      background: #e5e5ea;
+      border-radius: 1px;
+      z-index: 0;
+    }
+
+    /* ── Single year card ── */
+    .tl-year-card {
+      position: relative;
+      z-index: 1;
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      margin-bottom: 16px;
+      overflow: hidden;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.03);
+      transition: box-shadow 0.2s;
+    }
+    .tl-year-card:hover {
+      box-shadow: 0 2px 12px rgba(0,0,0,0.06);
+    }
+    /* The dot on the timeline */
+    .tl-year-card::before {
+      content: '';
+      position: absolute;
+      left: -20px; top: 22px;
+      width: 12px; height: 12px;
+      border-radius: 50%;
+      border: 3px solid var(--card-bg);
+      z-index: 2;
+    }
+    .tl-year-card.g1::before { background: #34c759; box-shadow: 0 0 0 3px rgba(52,199,89,0.25); }
+    .tl-year-card.g2::before { background: #0071e3; box-shadow: 0 0 0 3px rgba(0,113,227,0.25); }
+    .tl-year-card.g3::before { background: #af52de; box-shadow: 0 0 0 3px rgba(175,82,222,0.25); }
+    .tl-year-card.g4::before { background: #ff9500; box-shadow: 0 0 0 3px rgba(255,149,0,0.25); }
+    .tl-year-card.g0::before { background: #aaa;    box-shadow: 0 0 0 3px rgba(170,170,170,0.20); }
+
+    /* Card header strip */
+    .tl-yc-head {
+      display: flex;
+      align-items: center;
+      gap: 0;
+      padding: 14px 18px 10px;
+    }
+    .tl-yc-head .tl-yc-icon {
+      font-size: 26px;
+      margin-right: 10px;
+      flex-shrink: 0;
+    }
+    .tl-yc-head .tl-yc-info { flex: 1; min-width: 0; }
+    .tl-yc-head .tl-yc-label {
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--text);
+      letter-spacing: -0.2px;
+    }
+    .tl-yc-head .tl-yc-range {
+      font-size: 11px;
+      color: var(--text-secondary);
+      margin-top: 1px;
+    }
+    .tl-yc-head .tl-yc-badge {
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 36px;
+      height: 26px;
+      padding: 0 10px;
+      border-radius: 13px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #fff;
+    }
+    .tl-year-card.g1 .tl-yc-badge { background: #34c759; }
+    .tl-year-card.g2 .tl-yc-badge { background: #0071e3; }
+    .tl-year-card.g3 .tl-yc-badge { background: #af52de; }
+    .tl-year-card.g4 .tl-yc-badge { background: #ff9500; }
+    .tl-year-card.g0 .tl-yc-badge { background: #aaa; }
+
+    /* Divider inside card */
+    .tl-yc-divider {
+      height: 1px;
+      margin: 0 18px;
+      background: #f0f0f0;
+    }
+
+    /* File rows inside card */
+    .tl-yc-files {
+      padding: 4px 0;
+    }
+    .tl-file-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 7px 18px;
+      font-size: 13px;
+      transition: background 0.1s;
+    }
+    .tl-file-row:hover { background: #f8f9fb; }
+    .tl-file-row .tl-fr-icon { font-size: 17px; flex-shrink: 0; width: 24px; text-align: center; }
+    .tl-file-row .tl-fr-name {
+      flex: 1;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-weight: 500;
+    }
+    .tl-file-row .tl-fr-dir {
+      font-size: 11px;
+      color: #adb5bd;
+      max-width: 120px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .tl-file-row .tl-fr-date {
+      font-size: 12px;
+      color: var(--text-secondary);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    /* Card footer — see all toggle */
+    .tl-yc-footer {
+      display: none; /* show only if files > N */
+      padding: 6px 18px 10px;
+      text-align: center;
+    }
+    .tl-yc-footer .btn-text {
+      font-size: 12px;
+      color: var(--accent);
+      background: none;
+      border: none;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    .tl-yc-footer .btn-text:hover { opacity: 0.7; }
+
+    /* Narrative block inside year card */
+    .tl-narrative {
+      margin: 8px 18px 4px;
+      padding: 10px 14px;
+      background: linear-gradient(135deg, #fafbfd 0%, #f5f6fa 100%);
+      border-radius: 8px;
+      border-left: 3px solid var(--accent);
+      font-size: 13px;
+      line-height: 1.75;
+      color: #3a3a3e;
+      font-style: italic;
+      letter-spacing: 0.2px;
+    }
+    .tl-narrative .tl-narr-label {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--accent);
+      margin-bottom: 4px;
+      font-style: normal;
+      font-weight: 600;
+    }
+    .tl-narrative.loading {
+      opacity: 0.55;
+      animation: pulse 1.5s ease-in-out infinite;
+    }
+
+    /* ═══════════════════════════════════════════
+       Memoir card
+       ═══════════════════════════════════════════ */
+    .memoir-card {
+      background: linear-gradient(135deg, #fefefe 0%, #fafafc 100%);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 28px 28px 24px;
+      line-height: 1.9;
+      font-size: 14px;
+      color: #2c2c2e;
+      letter-spacing: 0.3px;
+      position: relative;
+      overflow: hidden;
+    }
+    .memoir-card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 3px;
+      background: linear-gradient(90deg, #34c759, #0071e3, #af52de, #ff9500);
+    }
+    .memoir-title {
+      font-size: 20px;
+      font-weight: 700;
+      color: #1d1d1f;
+      margin-bottom: 12px;
+      letter-spacing: -0.2px;
+    }
+    .memoir-body p {
+      margin-bottom: 14px;
+      text-indent: 2em;
+    }
+    .memoir-body .highlight { color: var(--accent); font-weight: 600; }
+    .memoir-sign {
+      text-align: right;
+      color: var(--text-secondary);
+      font-size: 13px;
+      margin-top: 10px;
+      font-style: italic;
+    }
+
+    /* ═══════════════════════════════════════════
+       Q&A Chat
+       ═══════════════════════════════════════════ */
+    .chat-area {
+      max-height: 380px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .chat-area::-webkit-scrollbar { width: 5px; }
+    .chat-area::-webkit-scrollbar-thumb { background: #ccc; border-radius: 3px; }
+
+    .chat-msg {
+      display: flex;
+      gap: 8px;
+      max-width: 90%;
+      font-size: 13px;
+      line-height: 1.65;
+    }
+    .chat-msg.user { align-self: flex-end; flex-direction: row-reverse; }
+    .chat-msg.ai   { align-self: flex-start; }
+
+    .chat-msg .chat-avatar {
+      width: 30px; height: 30px;
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 16px;
+      flex-shrink: 0;
+    }
+    .chat-msg.user .chat-avatar { background: #e8ecf0; }
+    .chat-msg.ai   .chat-avatar { background: #e0f0ff; }
+
+    .chat-msg .chat-bubble {
+      padding: 10px 14px;
+      border-radius: 14px;
+      word-break: break-word;
+    }
+    .chat-msg.user .chat-bubble {
+      background: var(--accent);
+      color: #fff;
+      border-bottom-right-radius: 4px;
+    }
+    .chat-msg.ai .chat-bubble {
+      background: #f2f3f5;
+      color: var(--text);
+      border-bottom-left-radius: 4px;
+    }
+    .chat-msg .chat-time {
+      font-size: 10px;
+      color: #aaa;
+      margin-top: 3px;
+    }
+    .chat-msg.user .chat-time { text-align: right; }
+
+    .chat-input-row {
+      display: flex;
+      gap: 8px;
+    }
+    .chat-input-row input {
+      flex: 1;
+      padding: 10px 14px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 13px;
+      font-family: inherit;
+      outline: none;
+      transition: border 0.15s;
+    }
+    .chat-input-row input:focus { border-color: var(--accent); }
+
+    .chat-suggestions {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+    .chat-chip {
+      padding: 5px 12px;
+      font-size: 11px;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      background: #fff;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.12s;
+      font-family: inherit;
+      color: var(--text-secondary);
+    }
+    .chat-chip:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: #f0f6ff;
+    }
+
+    /* ── Fallback input — hidden via inline style, not display:none ── */
+
+    /* ── Tooltip ── */
+    [data-tooltip] {
+      cursor: help;
+      border-bottom: 1px dotted var(--text-secondary);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+
+    <!-- Header -->
+    <div class="header">
+      <h1>🧠 UniMemory · File</h1>
+      <p class="subtitle">浏览文件 · 时间线视图</p>
+    </div>
+
+    <!-- 选择文件夹 Card -->
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">📁 选择文件夹</span>
+      </div>
+
+      <!-- Method 1: Native picker (only on localhost) -->
+      <div id="nativeSection" style="margin-bottom:12px; display:none;">
+        <button class="btn btn-primary" id="btnSelectNative" style="width:100%;justify-content:center;">
+          📂 选择文件夹（递归扫描）
+        </button>
+        <div style="font-size:12px;color:var(--text-secondary);margin-top:6px;text-align:center;">
+          支持递归读取所有子目录
+        </div>
+      </div>
+
+      <!-- Method 2: Fallback file input (works everywhere, including file://) -->
+      <div id="fallbackSection">
+        <label id="fallbackLabel" for="fallbackInput"
+          style="display:flex;align-items:center;justify-content:center;gap:8px;
+                 width:100%;padding:12px 16px;font-size:14px;font-weight:500;
+                 background:var(--accent);color:#fff;border:none;border-radius:8px;
+                 cursor:pointer;text-align:center;box-sizing:border-box;">
+          📁 选择文件夹（兼容模式）
+        </label>
+        <div style="font-size:12px;color:var(--text-secondary);margin-top:6px;text-align:center;">
+          仅读取根目录文件，不递归子文件夹
+        </div>
+        <input type="file" id="fallbackInput" webkitdirectory multiple
+          style="position:absolute;width:0;height:0;opacity:0;clip:rect(0,0,0,0);">
+      </div>
+
+      <div class="divider" style="margin:14px 0;"></div>
+      <div class="folder-path" id="folderPath">
+        <span class="icon">📂</span>
+        <span id="pathText">尚未选择文件夹</span>
+      </div>
+    </div>
+
+    <!-- 文件列表 Card -->
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">📄 文件列表</span>
+        <span class="card-meta" id="fileCount">—</span>
+      </div>
+      <div id="fileListContainer">
+        <div class="empty-state">
+          <div class="empty-icon">📭</div>
+          <div>请先选择一个文件夹</div>
+        </div>
+      </div>
+      <div class="divider"></div>
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-top:12px; gap:12px; flex-wrap:wrap;">
+        <span class="card-meta" id="scanNote"></span>
+        <button class="btn btn-primary" id="btnGenerate" disabled>⏳ 查看时间线</button>
+      </div>
+    </div>
+
+    <!-- 时间线 Card -->
+    <div class="card" id="timelineCard">
+      <div class="card-header">
+        <span class="card-title">⏳ 时间线视图</span>
+        <span class="card-meta" id="timelineMeta"></span>
+      </div>
+      <!-- Summary bar (hidden until generated) -->
+      <div id="tlSummaryBar" style="display:none;"></div>
+      <!-- Main content -->
+      <div id="timelineContainer">
+        <div class="empty-state">
+          <div class="empty-icon">🕐</div>
+          <div>选择文件夹后点击「查看时间线」</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 大学回忆 Card -->
+    <div class="card" id="memoirCard">
+      <div class="card-header">
+        <span class="card-title">📖 大学回忆</span>
+        <div style="display:flex; gap:8px; align-items:center;">
+          <button class="btn btn-outline btn-sm" id="btnApiToggle" style="font-size:12px;padding:4px 10px;">⚙️ 设置</button>
+          <button class="btn btn-outline" id="btnMemoir" disabled>✨ 生成大学回忆</button>
+        </div>
+      </div>
+
+      <!-- Settings Panel (API + Personal Info) -->
+      <div id="apiSettings" style="display:none; margin-bottom:12px; padding:14px 16px; background:#f9f9fb; border-radius:10px; border:1px solid var(--border);">
+        <div style="font-size:11px;color:var(--text-secondary);margin-bottom:8px;font-weight:600;">🔑 API 设置</div>
+        <div style="display:flex; gap:10px; align-items:flex-end; flex-wrap:wrap; margin-bottom:12px;">
+          <div style="flex:1; min-width:140px;">
+            <label style="font-size:11px;color:var(--text-secondary);display:block;margin-bottom:4px;">API 提供商</label>
+            <select id="apiProvider" style="width:100%;padding:7px 10px;border:1px solid var(--border);border-radius:6px;font-size:13px;font-family:inherit;background:#fff;">
+              <option value="deepseek">DeepSeek</option>
+              <option value="openai">OpenAI</option>
+            </select>
+          </div>
+          <div style="flex:2; min-width:200px;">
+            <label style="font-size:11px;color:var(--text-secondary);display:block;margin-bottom:4px;">API Key</label>
+            <input type="password" id="apiKeyInput" placeholder="sk-..."
+              style="width:100%;padding:7px 10px;border:1px solid var(--border);border-radius:6px;font-size:13px;font-family:monospace;background:#fff;">
+          </div>
+          <button class="btn btn-primary btn-sm" id="btnSaveKey" style="font-size:12px;padding:7px 14px;">保存</button>
+        </div>
+        <div id="apiStatus" style="font-size:11px;color:var(--text-secondary);margin-bottom:12px;"></div>
+
+        <div style="font-size:11px;color:var(--text-secondary);margin-bottom:8px;font-weight:600;">👤 个人信息（用于回忆结尾）</div>
+        <div style="display:flex; gap:10px; flex-wrap:wrap;">
+          <input type="text" id="infoSchool" placeholder="学校" style="flex:1;min-width:100px;padding:6px 10px;border:1px solid var(--border);border-radius:6px;font-size:13px;font-family:inherit;">
+          <input type="text" id="infoID" placeholder="学号" style="flex:1;min-width:100px;padding:6px 10px;border:1px solid var(--border);border-radius:6px;font-size:13px;font-family:inherit;">
+          <input type="text" id="infoName" placeholder="姓名" style="flex:1;min-width:80px;padding:6px 10px;border:1px solid var(--border);border-radius:6px;font-size:13px;font-family:inherit;">
+        </div>
+      </div>
+
+      <div id="memoirContainer">
+        <div class="empty-state">
+          <div class="empty-icon">📝</div>
+          <div>选择文件夹并查看时间线后，点击「生成大学回忆」</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Q&A Chat Card -->
+    <div class="card" id="qaCard">
+      <div class="card-header">
+        <span class="card-title">💬 问问 UniMemory</span>
+        <span class="card-meta" id="qaMeta"></span>
+      </div>
+      <div class="chat-suggestions" id="chatSuggestions">
+        <button class="chat-chip">大二那年我在做什么？</button>
+        <button class="chat-chip">我最早的文件是什么时候？</button>
+        <button class="chat-chip">2024年3月前后什么状态？</button>
+        <button class="chat-chip">统计我这四年的文件类型</button>
+      </div>
+      <div class="chat-area" id="chatArea">
+        <div class="chat-msg ai">
+          <div class="chat-avatar">🧠</div>
+          <div>
+            <div class="chat-bubble">你好！我已读取了你的文件时间线。可以问我关于任何时间段、任何文件的问题 👋</div>
+            <div class="chat-time">刚刚</div>
+          </div>
+        </div>
+      </div>
+      <div class="chat-input-row">
+        <input type="text" id="chatInput" placeholder="比如：大三上学期我在忙什么？"
+          disabled style="opacity:0.5;">
+        <button class="btn btn-primary" id="btnChatSend" disabled>发送</button>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    (function () {
+      /* ================================================================
+         State
+         ================================================================ */
+      let files = [];                 // raw scan data (kept for re-scan / fallback)
+      let summaryList = [];          // ★ compressed memory layer — primary data source
+      let selectedFolderName = null;
+      let lastMemoirHTML = '';       // cached memoir for save
+
+      /** Save current memoir as .md file to local disk */
+      window._saveMemoir = function () {
+        // Read directly from DOM — no regex parsing
+        const bodyEl = document.querySelector('#memoirContent .memoir-body');
+        if (!bodyEl) {
+          alert('没有可保存的回忆。请先生成大学回忆。');
+          return;
+        }
+
+        // Walk DOM tree, convert to Markdown
+        function nodeToMD(el) {
+          let md = '';
+          for (const child of el.childNodes) {
+            if (child.nodeType === 3) {
+              md += child.textContent;
+            } else if (child.nodeType === 1) {
+              const tag = child.tagName.toLowerCase();
+              const inner = nodeToMD(child);
+              if (tag === 'h3') md += '\n\n### ' + inner + '\n\n';
+              else if (tag === 'p') md += '\n\n' + inner + '\n\n';
+              else if (tag === 'strong' || tag === 'b') md += '**' + inner + '**';
+              else if (tag === 'em' || tag === 'i') md += '*' + inner + '*';
+              else if (tag === 'span' && child.className === 'highlight') md += '**' + inner + '**';
+              else if (tag === 'br') md += '\n';
+              else md += inner;
+            }
+          }
+          return md;
+        }
+
+        let md = nodeToMD(bodyEl);
+        md = md.replace(/\n{3,}/g, '\n\n').trim();
+
+        const now = new Date();
+        const pad = n => String(n).padStart(2, '0');
+        const dateStr = `${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+        const header = `# 🎓 我的大学四年\n\n> 由 UniMemory AI 自动生成 · ${dateStr}\n\n`;
+        const fullMD = header + md;
+
+        const blob = new Blob([fullMD], { type: 'text/markdown;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `大学回忆_${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())}_${pad(now.getHours())}-${pad(now.getMinutes())}.md`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      };
+
+      /* ================================================================
+         DOM refs
+         ================================================================ */
+      const btnSelectNative  = document.getElementById('btnSelectNative');
+      const btnGenerate = document.getElementById('btnGenerate');
+      const pathText    = document.getElementById('pathText');
+      const folderPath  = document.getElementById('folderPath');
+      const fileCount   = document.getElementById('fileCount');
+      const scanNote    = document.getElementById('scanNote');
+      const listContainer = document.getElementById('fileListContainer');
+      const timelineContainer = document.getElementById('timelineContainer');
+      const timelineMeta = document.getElementById('timelineMeta');
+      const fallbackInput = document.getElementById('fallbackInput');
+      const nativeSection = document.getElementById('nativeSection');
+      const fallbackSection = document.getElementById('fallbackSection');
+      const fallbackLabel = document.getElementById('fallbackLabel');
+      const btnMemoir = document.getElementById('btnMemoir');
+      const memoirContainer = document.getElementById('memoirContainer');
+      const chatArea = document.getElementById('chatArea');
+      const chatInput = document.getElementById('chatInput');
+      const btnChatSend = document.getElementById('btnChatSend');
+      const chatSuggestions = document.getElementById('chatSuggestions');
+      const qaMeta = document.getElementById('qaMeta');
+      const btnApiToggle = document.getElementById('btnApiToggle');
+      const apiSettings = document.getElementById('apiSettings');
+      const apiProvider = document.getElementById('apiProvider');
+      const apiKeyInput = document.getElementById('apiKeyInput');
+      const btnSaveKey = document.getElementById('btnSaveKey');
+      const apiStatus = document.getElementById('apiStatus');
+
+      /* ================================================================
+         API Settings
+         ================================================================ */
+      let apiKey = '';  // 在设置面板中填入你的 API Key
+
+      // Toggle settings panel
+      btnApiToggle.addEventListener('click', () => {
+        const show = apiSettings.style.display === 'none';
+        apiSettings.style.display = show ? 'block' : 'none';
+        btnApiToggle.textContent = show ? '⚙️ 收起设置' : '⚙️ AI 设置';
+      });
+
+      // Save key
+      btnSaveKey.addEventListener('click', () => {
+        const key = apiKeyInput.value.trim();
+        if (!key) {
+          apiStatus.textContent = '⚠️ 请输入 API Key';
+          apiStatus.style.color = '#e74c3c';
+          return;
+        }
+        apiKey = key;
+        apiStatus.textContent = '✅ Key 已就绪（仅保存在内存中）';
+        apiStatus.style.color = '#34c759';
+        apiKeyInput.value = '';  // clear visible input for privacy
+        btnMemoir.textContent = '🤖 AI 生成大学回忆';
+      });
+
+      // Provider change hint
+      apiProvider.addEventListener('change', () => {
+        const p = apiProvider.value;
+        if (p === 'deepseek') {
+          apiKeyInput.placeholder = 'sk-...  (DeepSeek API Key)';
+          apiStatus.textContent = '💡 DeepSeek：https://platform.deepseek.com 获取 Key';
+        } else {
+          apiKeyInput.placeholder = 'sk-...  (OpenAI API Key)';
+          apiStatus.textContent = '💡 OpenAI：https://platform.openai.com 获取 Key';
+        }
+        apiStatus.style.color = 'var(--text-secondary)';
+      });
+      // Trigger initial hint
+      apiProvider.dispatchEvent(new Event('change'));
+
+      // Key already configured — show status
+      apiStatus.textContent = '💡 请填入 API Key 后点击保存';
+      apiStatus.style.color = '#34c759';
+      btnMemoir.textContent = '🤖 AI 生成大学回忆';
+
+      /* ================================================================
+         Feature detection
+         ================================================================ */
+      const isFileProtocol = location.protocol === 'file:';
+      const hasNativePicker = typeof window.showDirectoryPicker === 'function' && !isFileProtocol;
+      const effectiveMode    = hasNativePicker ? 'native' : 'fallback';
+
+      /* ================================================================
+         Show correct UI
+         ================================================================ */
+      if (hasNativePicker) {
+        nativeSection.style.display = 'block';
+        fallbackSection.style.display = 'none';
+      } else {
+        nativeSection.style.display = 'none';
+        fallbackSection.style.display = 'block';
+      }
+
+      /* ================================================================
+         Button: select folder (native mode)
+         ================================================================ */
+      btnSelectNative.addEventListener('click', async () => {
+        await pickWithNative();
+      });
+
+      /* Fallback input handler */
+      fallbackInput.addEventListener('change', async () => {
+        const fileList = fallbackInput.files;
+        if (!fileList || fileList.length === 0) return;
+        await processFallbackFiles(fileList);
+      });
+
+      /* ================================================================
+         Path A: Native File System Access API (Chrome / Edge)
+         ================================================================ */
+      async function pickWithNative() {
+        let dirHandle;
+        try {
+          dirHandle = await window.showDirectoryPicker({ mode: 'read' });
+        } catch (err) {
+          if (err.name === 'AbortError') return;
+          console.error(err);
+          alert('无法打开文件夹：' + (err.message || err.name));
+          return;
+        }
+
+        selectedFolderName = dirHandle.name;
+        showScanning(dirHandle.name);
+        files = [];
+        await scanDirectory(dirHandle, '');
+        await finishScan(dirHandle.name);
+      }
+
+      /**
+       * Recursively scan a directory handle.
+       * @param {FileSystemDirectoryHandle} dirHandle
+       * @param {string} relPath  - relative path from root (e.g. "sub/" or "sub/nested/")
+       */
+      async function scanDirectory(dirHandle, relPath) {
+        const MAX_FILES = 20000;
+        try {
+          for await (const entry of dirHandle.values()) {
+            // Stop if we hit the limit
+            if (files.length >= MAX_FILES) {
+              console.warn('已达到文件上限 ' + MAX_FILES + '，停止扫描');
+              scanNote.textContent = '⚠️ 文件过多，仅读取前 ' + MAX_FILES + ' 个';
+              return;
+            }
+
+            if (entry.kind === 'file') {
+              try {
+                const f = await entry.getFile();
+                files.push({
+                  name:           entry.name,
+                  relativePath:   relPath + entry.name,
+                  lastModified:   f.lastModified,
+                  size:           f.size,
+                  isDir:          false,
+                  handle:         entry,     // FileSystemFileHandle for later content read
+                });
+                // Update progress every 500 files
+                if (files.length % 500 === 0) {
+                  fileCount.textContent = `扫描中 ${files.length} 个文件...`;
+                }
+              } catch (e) {
+                console.warn('跳过文件:', entry.name, e);
+              }
+            } else if (entry.kind === 'directory') {
+              try {
+                await scanDirectory(entry, relPath + entry.name + '/');
+              } catch (e) {
+                console.warn('跳过目录:', entry.name, e);
+              }
+            }
+
+            // Abort if limit reached in recursive call
+            if (files.length >= MAX_FILES) return;
+          }
+        } catch (e) {
+          console.warn('无权限读取目录:', relPath, e);
+        }
+      }
+
+      /* ================================================================
+         Path B: Fallback — <input webkitdirectory> (Firefox / Safari)
+         ================================================================ */
+      async function processFallbackFiles(fileList) {
+        const MAX_FILES = 20000;
+        const total = Math.min(fileList.length, MAX_FILES);
+
+        // Derive root folder name from the first file's webkitRelativePath
+        const firstPath = fileList[0].webkitRelativePath || fileList[0].name;
+        const rootName = firstPath.split('/')[0] || '未知文件夹';
+        selectedFolderName = rootName;
+
+        // Show initial scanning state
+        pathText.textContent = rootName + ' — 正在处理...';
+        folderPath.classList.add('selected');
+        fileCount.textContent = '处理中...';
+        btnGenerate.disabled = true;
+        files = [];
+
+        if (fileList.length > MAX_FILES) {
+          scanNote.textContent = `⚠️ 文件夹包含 ${fileList.length} 个文件，仅读取前 ${MAX_FILES} 个`;
+        } else {
+          scanNote.textContent = '';
+        }
+
+        // Process in batches of 2000 to keep UI responsive
+        const BATCH = 2000;
+        for (let i = 0; i < total; i += BATCH) {
+          const end = Math.min(i + BATCH, total);
+
+          for (let j = i; j < end; j++) {
+            const file = fileList[j];
+            const rel = file.webkitRelativePath || file.name;
+            const parts = rel.split('/');
+            const relative = parts.length > 1 ? parts.slice(1).join('/') : parts[0];
+            files.push({
+              name:           file.name,
+              relativePath:   relative,
+              lastModified:   file.lastModified,
+              size:           file.size,
+              isDir:          false,
+              _file:          file,      // File reference for later content read (fallback)
+            });
+          }
+
+          // Update progress
+          const pct = Math.round((end / total) * 100);
+          fileCount.textContent = `处理中 ${end}/${total} (${pct}%)`;
+          listContainer.innerHTML = `
+            <div class="scan-progress">
+              <div class="spinner"></div>
+              <span>正在处理文件... ${end}/${total}</span>
+            </div>`;
+
+          // Yield to the browser so the UI can update
+          await new Promise(r => setTimeout(r, 0));
+        }
+
+        // Clear the input so re-selecting the same folder triggers change again
+        fallbackInput.value = '';
+        await finishScan(rootName);
+      }
+
+      /* ================================================================
+         Shared: scan lifecycle
+         ================================================================ */
+      function showScanning(folderName) {
+        pathText.textContent = folderName + ' — 正在递归扫描...';
+        folderPath.classList.add('selected');
+        listContainer.innerHTML = `
+          <div class="scan-progress">
+            <div class="spinner"></div>
+            <span>正在扫描文件夹，请稍候…</span>
+          </div>`;
+        fileCount.textContent = '扫描中…';
+        scanNote.textContent = '';
+        btnGenerate.disabled = true;
+      }
+
+      async function finishScan(folderName) {
+        pathText.textContent = folderName;
+        if (fallbackLabel) {
+          fallbackLabel.textContent = '📁 已选择：' + folderName + '（点击可重新选择）';
+        }
+        fileCount.textContent = `${files.length} 个文件`;
+
+        // ── Check localStorage cache ──
+        const cached = loadSummaryCache(folderName);
+
+        if (cached) {
+          // Cache hit — skip rebuild
+          summaryList = cached;
+          const meaningful = summaryList.filter(s => !s.isNoise).length;
+          scanNote.textContent = effectiveMode === 'native'
+            ? `✅ 扫描完成 · ${meaningful} 个有效文件（缓存命中 ⚡）`
+            : `⚠️ 兼容模式 · ${meaningful} 个有效文件（缓存命中 ⚡）`;
+          btnGenerate.disabled = files.length === 0;
+          renderFileTable();
+          return;
+        }
+
+        // ── Cache miss — rebuild with progress ──
+        scanNote.textContent = '🔄 Phase 1/2：转换文件结构...';
+        listContainer.innerHTML = `
+          <div class="scan-progress">
+            <div class="spinner"></div>
+            <span id="summaryProgress">正在处理 ${files.length} 个文件...</span>
+          </div>`;
+        fileCount.textContent = '摘要生成中...';
+        btnGenerate.disabled = true;
+
+        summaryList = await buildSummaryList((phase, done, total) => {
+          const el = document.getElementById('summaryProgress');
+          if (!el) return;
+          if (phase === 'phase1') {
+            el.textContent = `Phase 1/2：转换文件结构... ${done}/${total}`;
+          } else if (phase === 'phase2') {
+            el.textContent = `Phase 2/2：采样文件内容... ${done}/${total}`;
+          } else if (phase === 'done') {
+            el.textContent = '摘要生成完毕 ✓';
+          }
+        });
+
+        // ── Persist to localStorage ──
+        saveSummaryCache(folderName, summaryList);
+
+        const meaningful = summaryList.filter(s => !s.isNoise).length;
+        scanNote.textContent = effectiveMode === 'native'
+          ? `✅ 递归扫描完成 · ${meaningful} 个有效文件`
+          : `⚠️ 兼容模式 · ${meaningful} 个有效文件（噪音已过滤）`;
+        btnGenerate.disabled = files.length === 0;
+        renderFileTable();
+      }
+
+      /* ================================================================
+         Render file table
+         ================================================================ */
+      function renderFileTable() {
+        if (!summaryList || summaryList.length === 0) {
+          listContainer.innerHTML = `
+            <div class="empty-state">
+              <div class="empty-icon">📭</div>
+              <div>文件夹为空</div>
+            </div>`;
+          return;
+        }
+
+        // Default sort: most recently modified first (by timestamp desc)
+        const rows = [...summaryList].sort((a, b) => b.timestamp - a.timestamp);
+
+        const noiseCount = summaryList.filter(s => s.isNoise).length;
+        fileCount.textContent = `${summaryList.length} 个文件${noiseCount > 0 ? '（' + noiseCount + ' 噪音）' : ''}`;
+
+        const html = `
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th class="col-icon"></th>
+                  <th class="col-name sortable" data-sort="name">
+                    文件名<span class="sort-arrow"></span>
+                  </th>
+                  <th class="col-path sortable" data-sort="path">
+                    路径<span class="sort-arrow"></span>
+                  </th>
+                  <th class="col-path sortable" data-sort="type" style="width:60px;">
+                    类型
+                  </th>
+                  <th class="col-modify sortable" data-sort="modify">
+                    修改时间<span class="sort-arrow">▼</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                ${rows.map(s => {
+                  const icon = getFileIcon(s.name);
+                  const dateStr = fmtDate(s.timestamp);
+                  const fullStr = fmtFull(s.timestamp);
+                  const dirPath  = getDirPath(s.relativePath);
+                  const noiseMark = s.isNoise ? ' opacity:0.4;' : '';
+                  return `
+                  <tr style="${noiseMark}">
+                    <td class="col-icon"><span class="file-icon">${icon}</span></td>
+                    <td class="col-name">
+                      <span class="file-name" title="${esc(s.name)}">${esc(s.name)}</span>
+                      ${s.isNoise ? '<span style="font-size:10px;color:#ccc;">🚫</span>' : ''}
+                    </td>
+                    <td class="col-path" title="${esc(dirPath)}">
+                      ${dirPath ? '<span class="file-dir">' + esc(dirPath) + '</span>' : '—'}
+                    </td>
+                    <td style="font-size:12px;color:var(--text-secondary);">${s.type}</td>
+                    <td class="col-modify" title="${fullStr}">${dateStr}</td>
+                  </tr>`;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>`;
+
+        listContainer.innerHTML = html;
+        attachSortListeners();
+      }
+
+      /* ================================================================
+         Table sorting (uses summaryList)
+         ================================================================ */
+      let currentSort = { key: 'modify', asc: false };
+
+      function attachSortListeners() {
+        const ths = listContainer.querySelectorAll('th.sortable');
+        ths.forEach(th => {
+          th.addEventListener('click', () => {
+            const key = th.dataset.sort;
+            if (currentSort.key === key) {
+              currentSort.asc = !currentSort.asc;
+            } else {
+              currentSort.key = key;
+              currentSort.asc = (key !== 'modify');
+            }
+            sortAndRerender();
+          });
+        });
+      }
+
+      function sortAndRerender() {
+        const { key, asc } = currentSort;
+        const sorted = [...summaryList].sort((a, b) => {
+          let va, vb;
+          switch (key) {
+            case 'name':
+              va = a.name.toLowerCase(); vb = b.name.toLowerCase();
+              return asc ? va.localeCompare(vb) : vb.localeCompare(va);
+            case 'path':
+              va = a.relativePath.toLowerCase(); vb = b.relativePath.toLowerCase();
+              return asc ? va.localeCompare(vb) : vb.localeCompare(va);
+            case 'type':
+              va = a.type; vb = b.type;
+              return asc ? va.localeCompare(vb) : vb.localeCompare(va);
+            case 'modify':
+              return asc ? a.timestamp - b.timestamp : b.timestamp - a.timestamp;
+            default:
+              return 0;
+          }
+        });
+        // Don't mutate — just re-render with new sort param
+        // We use the sorted copy for rendering, original summaryList stays intact
+        window._tableSort = { key, asc };
+        currentSort = { key, asc };
+        // Re-render with this sort
+        const noiseCount = summaryList.filter(s => s.isNoise).length;
+        const rows = [...summaryList].sort((a, b) => {
+          const k = key, asc_ = asc;
+          if (k === 'name') { const va=a.name.toLowerCase(), vb=b.name.toLowerCase(); return asc_ ? va.localeCompare(vb) : vb.localeCompare(va); }
+          if (k === 'path') { const va=a.relativePath.toLowerCase(), vb=b.relativePath.toLowerCase(); return asc_ ? va.localeCompare(vb) : vb.localeCompare(va); }
+          if (k === 'type') { return asc_ ? a.type.localeCompare(b.type) : b.type.localeCompare(a.type); }
+          return asc_ ? a.timestamp - b.timestamp : b.timestamp - a.timestamp;
+        });
+
+        listContainer.querySelector('tbody').innerHTML = rows.map(s => {
+          const icon = getFileIcon(s.name);
+          const dateStr = fmtDate(s.timestamp);
+          const fullStr = fmtFull(s.timestamp);
+          const dirPath = getDirPath(s.relativePath);
+          const noiseMark = s.isNoise ? ' opacity:0.4;' : '';
+          return `
+          <tr style="${noiseMark}">
+            <td class="col-icon"><span class="file-icon">${icon}</span></td>
+            <td class="col-name"><span class="file-name" title="${esc(s.name)}">${esc(s.name)}</span></td>
+            <td class="col-path" title="${esc(dirPath)}">${dirPath ? '<span class="file-dir">'+esc(dirPath)+'</span>' : '—'}</td>
+            <td style="font-size:12px;color:var(--text-secondary);">${s.type}</td>
+            <td class="col-modify" title="${fullStr}">${dateStr}</td>
+          </tr>`;
+        }).join('');
+
+        updateSortArrows(key, asc);
+      }
+
+      function updateSortArrows(key, asc) {
+        const ths = listContainer.querySelectorAll('th.sortable');
+        ths.forEach(th => {
+          const arrow = th.querySelector('.sort-arrow');
+          if (!arrow) return;
+          if (th.dataset.sort === key) {
+            arrow.textContent = asc ? '▲' : '▼';
+            arrow.style.opacity = '1';
+          } else {
+            arrow.textContent = '';
+            arrow.style.opacity = '0.3';
+          }
+        });
+      }
+
+      /* ================================================================
+         Generate Timeline — Product-grade Card Layout
+         ================================================================ */
+      btnGenerate.addEventListener('click', () => {
+        if (!summaryList || summaryList.length === 0) {
+          timelineContainer.innerHTML = `<div class="empty-state"><div class="empty-icon">🕐</div><div>没有文件可生成时间线</div></div>`;
+          document.getElementById('tlSummaryBar').style.display = 'none';
+          timelineMeta.textContent = '';
+          return;
+        }
+
+        // Filter noise, sort by timestamp (old → new)
+        const sorted = summaryList
+          .filter(s => !s.isNoise)
+          .sort((a, b) => a.timestamp - b.timestamp);
+
+        // Group by pre-computed grade
+        const grades = [
+          { grade: 1, label: '大一', range: '2022.08 — 2023.08', cssClass: 'g1', icon: '🎓', items: [] },
+          { grade: 2, label: '大二', range: '2023.09 — 2024.08', cssClass: 'g2', icon: '📚', items: [] },
+          { grade: 3, label: '大三', range: '2024.09 — 2025.08', cssClass: 'g3', icon: '📖', items: [] },
+          { grade: 4, label: '大四', range: '2025.09 — 2026.06', cssClass: 'g4', icon: '🎯', items: [] },
+        ];
+        const otherItems = [];
+
+        for (const s of sorted) {
+          const gIdx = s.gradeObj ? s.gradeObj.grade - 1 : -1;
+          if (gIdx >= 0 && gIdx < 4) grades[gIdx].items.push(s);
+          else otherItems.push(s);
+        }
+
+        // Summary bar
+        const activeGrades = grades.filter(g => g.items.length > 0);
+        const totalInGrades = activeGrades.reduce((sum, g) => sum + g.items.length, 0);
+        const dateSpan = sorted.length > 0
+          ? sorted[0].time.slice(0, 4) + ' — ' + sorted[sorted.length - 1].time.slice(0, 4)
+          : '—';
+        const noiseCount = summaryList.filter(s => s.isNoise).length;
+
+        document.getElementById('tlSummaryBar').style.display = 'flex';
+        document.getElementById('tlSummaryBar').innerHTML = `
+          <div class="tl-summary">
+            <div class="tl-stat"><div class="tl-stat-num">${sorted.length}</div><div class="tl-stat-label">有效文件</div></div>
+            <div class="tl-stat"><div class="tl-stat-num">${activeGrades.length}</div><div class="tl-stat-label">学年</div></div>
+            <div class="tl-stat"><div class="tl-stat-num">${dateSpan}</div><div class="tl-stat-label">时间跨度</div></div>
+            <div class="tl-stat"><div class="tl-stat-num">${noiseCount}</div><div class="tl-stat-label">噪音</div></div>
+          </div>`;
+
+        // Build cards
+        let html = '<div class="tl-scroll"><div class="tl-stack">';
+
+        for (const g of grades) {
+          if (g.items.length === 0) continue;
+          const MAX_SHOW = 50;
+          const showItems = g.items.slice(0, MAX_SHOW);
+          const hasMore = g.items.length > MAX_SHOW;
+
+          html += `
+            <div class="tl-year-card ${g.cssClass}">
+              <div class="tl-yc-head">
+                <span class="tl-yc-icon">${g.icon}</span>
+                <div class="tl-yc-info">
+                  <div class="tl-yc-label">${g.label}</div>
+                  <div class="tl-yc-range">${g.range}</div>
+                </div>
+                <span class="tl-yc-badge">${g.items.length}</span>
+              </div>
+              <div class="tl-yc-divider"></div>
+              <div class="tl-narrative loading" id="tl-narr-${g.grade}">
+                <div class="tl-narr-label">📝 这一年的你</div>
+                <span class="spinner" style="display:inline-block;width:12px;height:12px;border-width:1.5px;"></span> 正在生成...
+              </div>
+              <div class="tl-yc-divider"></div>
+              <div class="tl-yc-files">
+                ${showItems.map(s => {
+                  const dt = new Date(s.timestamp);
+                  const dateStr = dt.toLocaleDateString('zh-CN', { month: 'short', day: 'numeric' });
+                  const icon = getFileIcon(s.name);
+                  const dir = getDirPath(s.relativePath);
+                  return `
+                  <div class="tl-file-row">
+                    <span class="tl-fr-icon">${icon}</span>
+                    <span class="tl-fr-name" title="${esc(s.relativePath)}">${esc(s.name)}</span>
+                    <span class="tl-fr-dir" title="${esc(dir)}">${dir ? esc(dir) : ''}</span>
+                    <span class="tl-fr-date">${dateStr}</span>
+                  </div>`;
+                }).join('')}
+              </div>
+              ${hasMore ? `<div class="tl-yc-footer" style="display:block;" data-grade="${g.grade}" data-action="expand"><span class="btn-text" style="cursor:pointer;">📋 还有 ${g.items.length - MAX_SHOW} 个文件未显示，点击展开</span></div>` : ''}
+            </div>`;
+        }
+
+        // Other
+        if (otherItems.length > 0) {
+          const hasMoreOther = otherItems.length > 30;
+          html += `
+            <div class="tl-year-card g0">
+              <div class="tl-yc-head">
+                <span class="tl-yc-icon">📁</span>
+                <div class="tl-yc-info">
+                  <div class="tl-yc-label">其他</div>
+                  <div class="tl-yc-range">非大学期间</div>
+                </div>
+                <span class="tl-yc-badge">${otherItems.length}</span>
+              </div>
+              <div class="tl-yc-divider"></div>
+              <div class="tl-yc-files">
+                ${otherItems.slice(0, 30).map(s => {
+                  const dt = new Date(s.timestamp);
+                  const dateStr = dt.toLocaleDateString('zh-CN', { month: 'short', day: 'numeric' });
+                  const icon = getFileIcon(s.name);
+                  const dir = getDirPath(s.relativePath);
+                  return `
+                  <div class="tl-file-row">
+                    <span class="tl-fr-icon">${icon}</span>
+                    <span class="tl-fr-name" title="${esc(s.relativePath)}">${esc(s.name)}</span>
+                    <span class="tl-fr-dir" title="${esc(dir)}">${dir ? esc(dir) : ''}</span>
+                    <span class="tl-fr-date">${dateStr}</span>
+                  </div>`;
+                }).join('')}
+              </div>
+              ${hasMoreOther ? `<div class="tl-yc-footer" style="display:block;" data-grade="0" data-action="expand"><span class="btn-text" style="cursor:pointer;">📋 还有 ${otherItems.length - 30} 个文件未显示，点击展开</span></div>` : ''}
+            </div>`;
+        }
+
+        html += '</div></div>';
+        timelineContainer.innerHTML = html;
+        timelineMeta.textContent = `${totalInGrades} 个文件归属大学 · ${activeGrades.length} 个学年`;
+        btnMemoir.disabled = false;
+
+        // Store data for expand/collapse
+        window._tlGrades = grades;
+        window._tlOtherItems = otherItems;
+        // Enable chat
+        chatInput.disabled = false;
+        chatInput.style.opacity = '1';
+        btnChatSend.disabled = false;
+        chatInput.placeholder = '比如：大二那年我在做什么？';
+        qaMeta.textContent = `${totalInGrades} 个文件可查询`;
+
+        // ── Generate per-grade AI narratives in parallel ──
+        if (apiKey) {
+          generateGradeNarratives(activeGrades);
+        } else {
+          // No API key — fill placeholders with rule-based text
+          for (const g of activeGrades) {
+            const el = document.getElementById('tl-narr-' + g.grade);
+            if (el) {
+              el.classList.remove('loading');
+              el.innerHTML = `<div class="tl-narr-label">📝 这一年的你</div>${buildFallbackNarrative(g)}`;
+            }
+          }
+        }
+      });
+
+      /** Generate AI narrative for one grade, returns HTML string */
+      async function fetchGradeNarrative(gradeObj) {
+        const provider = apiProvider.value;
+        const endpoint = provider === 'deepseek'
+          ? 'https://api.deepseek.com/v1/chat/completions'
+          : 'https://api.openai.com/v1/chat/completions';
+        const model = provider === 'deepseek' ? 'deepseek-chat' : 'gpt-4o-mini';
+
+        const topFiles = gradeObj.items.slice(0, 10).map(s => s.name).join('、');
+        const typeDist = gradeObj.items.reduce((m, s) => {
+          m[s.type] = (m[s.type] || 0) + 1; return m;
+        }, {});
+        const typeStr = Object.entries(typeDist).sort((a,b) => b[1]-a[1]).slice(0,4)
+          .map(([t,n]) => `${t} ${n}个`).join('，');
+        const snippets = gradeObj.items.filter(s => s.contentSnippet).slice(0, 3)
+          .map(s => s.contentSnippet.slice(0, 60)).join(' | ');
+
+        const ctx = `${gradeObj.label}：${gradeObj.items.length} 个文件。类型：${typeStr}。代表性文件：${topFiles}。${snippets ? '内容片段：' + snippets : ''}`;
+
+        const resp = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey}` },
+          body: JSON.stringify({
+            model,
+            messages: [
+              { role: 'system', content: `你是毕业回忆作家。根据用户提供的某一学年的文件数据，用第二人称"你"写一段80-150字的叙事。语气温暖、像翻看老照片时的感慨。不要列举文件名，不要技术描述。聚焦于"那一年你在做什么、在想什么、是什么状态"。用中文。只输出纯文本，不要标题。` },
+              { role: 'user', content: ctx },
+            ],
+            temperature: 0.9, max_tokens: 256,
+          }),
+        });
+
+        if (!resp.ok) throw new Error(`API ${resp.status}`);
+        const data = await resp.json();
+        return data.choices?.[0]?.message?.content || '';
+      }
+
+      /** Launch 4 parallel narrative fetches, insert into DOM as they complete */
+      async function generateGradeNarratives(activeGrades) {
+        const promises = activeGrades.map(async (g) => {
+          const el = document.getElementById('tl-narr-' + g.grade);
+          if (!el) return;
+          try {
+            const text = await fetchGradeNarrative(g);
+            el.classList.remove('loading');
+            el.innerHTML = `<div class="tl-narr-label">📝 这一年的你</div>${esc(text)}`;
+          } catch (e) {
+            console.warn('Narrative failed for ' + g.label, e);
+            el.classList.remove('loading');
+            el.innerHTML = `<div class="tl-narr-label">📝 这一年的你</div>${buildFallbackNarrative(g)}`;
+          }
+        });
+        await Promise.allSettled(promises);
+      }
+
+      /** Rule-based fallback narrative when no API */
+      function buildFallbackNarrative(g) {
+        const n = g.items.length;
+        if (n === 0) return '这一年桌面干干净净——也许你在别处存档，也许你更专注于线下的生活。';
+        const typeCount = {};
+        g.items.forEach(s => { typeCount[s.type] = (typeCount[s.type] || 0) + 1; });
+        const top = Object.entries(typeCount).sort((a,b) => b[1]-a[1]);
+        const mainType = top[0] ? top[0][0] : '文件';
+        const snippets = g.items.filter(s => s.contentSnippet);
+        const hint = snippets.length > 0
+          ? ' 文件里藏着"' + snippets[0].contentSnippet.slice(0, 30).replace(/"/g,'') + '..."这样的片段。'
+          : '';
+        if (g.label === '大一') return `初入校园的那一年，你留下了 ${n} 个${mainType}。一切都是新鲜的——新的城市、新的朋友、新的知识。你也许还在摸索节奏，但每一次点击保存，都是一次小小的成长。${hint}`;
+        if (g.label === '大二') return `大二的你明显不一样了。${n} 个文件，以${mainType}为主。课设、项目、社团——生活的齿轮加速转动。你开始熬夜、开始和队友争执方案、也开始在 deadline 前发现自己原来可以这么高效。${hint}`;
+        if (g.label === '大三') return `大三，${n} 个文件见证了你的攀岩时刻。${mainType}是主角——竞赛、科研、论文开题、实习面试。这一年你也许最焦虑，但也最清醒。你知道自己想要什么，并且开始在为之付出。${hint}`;
+        if (g.label === '大四') return `大四。${n} 个${mainType}，从毕业设计到求职简历，每一个"最终版"都是一个小小的仪式。回看四年，你已经不是当年的自己了。${hint}`;
+        return `${g.label}这年，你留下了 ${n} 个文件。它们安静地躺着，像时光的标本。`;
+      }
+
+      // Expand/collapse handler for timeline cards
+      timelineContainer.addEventListener('click', (e) => {
+        const footer = e.target.closest('.tl-yc-footer');
+        if (!footer) return;
+        const grade = parseInt(footer.dataset.grade);
+        const action = footer.dataset.action;
+
+        const itemsList = grade === 0
+          ? window._tlOtherItems
+          : (window._tlGrades || []).find(g => g.grade === grade)?.items;
+
+        if (!itemsList) return;
+
+        const card = footer.closest('.tl-year-card');
+        const fileContainer = card.querySelector('.tl-yc-files');
+
+        if (action === 'expand') {
+          fileContainer.innerHTML = itemsList.map(s => {
+            const dt = new Date(s.timestamp);
+            const dateStr = dt.toLocaleDateString('zh-CN', { month: 'short', day: 'numeric' });
+            const icon = getFileIcon(s.name);
+            const dir = getDirPath(s.relativePath);
+            return `
+              <div class="tl-file-row">
+                <span class="tl-fr-icon">${icon}</span>
+                <span class="tl-fr-name" title="${esc(s.relativePath)}">${esc(s.name)}</span>
+                <span class="tl-fr-dir" title="${esc(dir)}">${dir ? esc(dir) : ''}</span>
+                <span class="tl-fr-date">${dateStr}</span>
+              </div>`;
+          }).join('');
+          footer.querySelector('.btn-text').textContent = '📋 收起';
+          footer.dataset.action = 'collapse';
+        } else {
+          const MAX = grade === 0 ? 30 : 50;
+          fileContainer.innerHTML = itemsList.slice(0, MAX).map(s => {
+            const dt = new Date(s.timestamp);
+            const dateStr = dt.toLocaleDateString('zh-CN', { month: 'short', day: 'numeric' });
+            const icon = getFileIcon(s.name);
+            const dir = getDirPath(s.relativePath);
+            return `
+              <div class="tl-file-row">
+                <span class="tl-fr-icon">${icon}</span>
+                <span class="tl-fr-name" title="${esc(s.relativePath)}">${esc(s.name)}</span>
+                <span class="tl-fr-dir" title="${esc(dir)}">${dir ? esc(dir) : ''}</span>
+                <span class="tl-fr-date">${dateStr}</span>
+              </div>`;
+          }).join('');
+          footer.querySelector('.btn-text').textContent = `📋 还有 ${itemsList.length - MAX} 个文件未显示，点击展开`;
+          footer.dataset.action = 'expand';
+        }
+      });
+
+      /* ================================================================
+         Generate Memoir — AI (with simulated fallback)
+         ================================================================ */
+
+      /** ─── Noise file patterns ─── */
+      const NOISE_PATTERNS = [
+        /^\./, /^~/,
+        /\.tmp$/i, /\.temp$/i, /\.cache$/i, /\.log$/i, /\.lock$/i,
+        /thumbs\.db$/i, /desktop\.ini$/i, /\.DS_Store$/,
+        /node_modules/, /__pycache__/, /\.git/,
+        /package-lock\.json$/, /yarn\.lock$/,
+        /\.pyc$/, /\.pyo$/, /\.class$/,
+        /\.map$/, /\.min\./, /\.bundle\./,
+        /\.env$/, /\.env\./,
+        /\.eslintrc/, /\.prettierrc/, /tsconfig\./,
+        /\.vscode/, /\.idea/,
+      ];
+
+      /** Meaningful university file type score (higher = more relevant) */
+      function fileRelevanceScore(name) {
+        const ext = name.split('.').pop()?.toLowerCase() || '';
+        const high = ['doc','docx','xls','xlsx','ppt','pptx','pdf','txt','md','ipynb'];
+        const medium = ['py','js','ts','java','c','cpp','h','html','css','r','sql','tex'];
+        const visual = ['jpg','jpeg','png','gif','bmp','svg','mp4','mov','avi','mp3','wav','flac'];
+        const low = ['json','xml','csv','yaml','yml','cfg','ini','toml'];
+        if (high.includes(ext)) return 10;
+        if (medium.includes(ext)) return 7;
+        if (visual.includes(ext)) return 5;
+        if (low.includes(ext)) return 2;
+        return 1; // unknown type
+      }
+
+      function isNoiseFile(name, relativePath) {
+        const full = relativePath || name;
+        for (const re of NOISE_PATTERNS) {
+          if (re.test(full) || re.test(name)) return true;
+        }
+        return false;
+      }
+
+      /** Read content from a file — returns metadata for unreadable types too */
+      async function readFileContent(fileObj) {
+        try {
+          let blob;
+          if (fileObj.handle) {
+            blob = await fileObj.handle.getFile();
+          } else if (fileObj._file) {
+            blob = fileObj._file;
+          } else {
+            return null;
+          }
+
+          const name = fileObj.name || '';
+          const ext = name.split('.').pop()?.toLowerCase() || '';
+          const sizeKB = Math.round(blob.size / 1024);
+          const time = fileObj.lastModified
+            ? new Date(fileObj.lastModified).toLocaleDateString('zh-CN')
+            : '未知';
+
+          // Text files — read FULL content (up to 500KB)
+          const textExts = new Set(['txt','md','py','js','ts','html','css','json','xml','csv','yaml','yml','r','sql','tex','java','c','cpp','h','log','ini','cfg','toml','ipynb']);
+          if (textExts.has(ext) && blob.size <= 500 * 1024) {
+            const text = await blob.text();
+            return text; // full content, no truncation
+          }
+
+          // PDF / DOCX / XLSX / PPTX — can't read in browser, return rich metadata
+          if (['pdf','docx','doc','xlsx','xls','pptx','ppt'].includes(ext)) {
+            const iconMap = { pdf:'PDF文档', docx:'Word文档', doc:'Word文档', xlsx:'Excel表格', xls:'Excel表格', pptx:'PPT演示', ppt:'PPT演示' };
+            const typeLabel = iconMap[ext] || '办公文档';
+            return `[${typeLabel}] ${name} · ${sizeKB}KB · 修改于${time}`;
+          }
+
+          // Images / Video / Audio — metadata
+          if (['jpg','jpeg','png','gif','bmp','svg','webp'].includes(ext)) return `[图片] ${name} · ${sizeKB}KB · ${time}`;
+          if (['mp4','mov','avi','mkv'].includes(ext)) return `[视频] ${name} · ${sizeKB}KB · ${time}`;
+          if (['mp3','wav','flac'].includes(ext)) return `[音频] ${name} · ${sizeKB}KB · ${time}`;
+          if (['zip','rar','7z','tar','gz'].includes(ext)) return `[压缩包] ${name} · ${sizeKB}KB · ${time}`;
+
+          // Unknown — try text anyway, read full content
+          if (blob.size <= 500 * 1024) {
+            try { const text = await blob.text(); return text; } catch { /* fall through */ }
+          }
+
+          return `[${ext.toUpperCase()}文件] ${name} · ${sizeKB}KB · ${time}`;
+        } catch {
+          return null;
+        }
+      }
+
+      /* ═══════════════════════════════════════════
+         Summary Compression Layer
+         Converts raw files[] → summaryList[]
+         This is the PRIMARY data source for all downstream modules.
+         ═══════════════════════════════════════════ */
+
+      /** Keywords that signal high-importance academic files */
+      const IMPORTANCE_KEYWORDS = [
+        '论文', '报告', '作业', '考试', '复习', '笔记', '毕业', '答辩',
+        '课设', '课程设计', '实验', '项目', '简历', '申请', '实习',
+        '总结', '论文', '开题', '中期', '结题', '文献', '翻译',
+        'report', 'thesis', 'final', 'exam', 'homework', 'project',
+        'assignment', 'presentation', 'slide', 'lecture', 'note',
+      ];
+
+      /** Categorize file into a human-readable type label */
+      function categorizeFileType(name) {
+        const ext = (name || '').split('.').pop()?.toLowerCase() || '';
+        const docExts  = new Set(['doc','docx','pdf','xls','xlsx','ppt','pptx']);
+        const codeExts = new Set(['py','js','ts','java','c','cpp','h','html','css','r','sql','ipynb','go','rs']);
+        const noteExts = new Set(['txt','md','markdown']);
+        const imgExts  = new Set(['jpg','jpeg','png','gif','bmp','svg','webp']);
+        const vidExts  = new Set(['mp4','mov','avi','mkv','flv','wmv']);
+        const audExts  = new Set(['mp3','wav','flac','aac','ogg']);
+        const archExts = new Set(['zip','rar','7z','tar','gz']);
+        const dataExts = new Set(['json','csv','xml','yaml','yml','ini','cfg','toml']);
+        if (docExts.has(ext))  return '文档';
+        if (codeExts.has(ext)) return '代码';
+        if (noteExts.has(ext)) return '笔记';
+        if (imgExts.has(ext))  return '图片';
+        if (vidExts.has(ext))  return '视频';
+        if (audExts.has(ext))  return '音频';
+        if (archExts.has(ext)) return '压缩包';
+        if (dataExts.has(ext)) return '数据';
+        return '其他';
+      }
+
+      /** Generate a simple rule-based summary for a file */
+      function generateFileSummary(name, type, time, snippet) {
+        const grade = getAcademicYear(new Date(time).getTime());
+        const gradeLabel = grade ? grade.label : '';
+        const period = gradeLabel ? `${gradeLabel}期间` : '';
+
+        // Check for keyword hints in name + snippet
+        const combined = (name + ' ' + (snippet || '')).toLowerCase();
+        const hits = IMPORTANCE_KEYWORDS.filter(kw => combined.includes(kw.toLowerCase()));
+
+        let desc = `一份${type}文件`;
+        if (period) desc += `，${period}创建`;
+        if (hits.length > 0) desc += `，涉及${hits.slice(0,3).join('、')}`;
+        desc += '。';
+        return desc;
+      }
+
+      /** Process a single raw file into the summary format (no async I/O) */
+      function processFileToSummary(fileObj) {
+        const ext = (fileObj.name || '').split('.').pop()?.toLowerCase() || '';
+        const type = categorizeFileType(fileObj.name);
+        const ts = fileObj.lastModified;
+        const time = new Date(ts).toISOString().slice(0, 10); // YYYY-MM-DD
+        const grade = getAcademicYear(ts);
+
+        // Importance: base on type, then boost on keywords
+        const baseScore = fileRelevanceScore(fileObj.name);
+        const nameLow = fileObj.name.toLowerCase();
+        const kwBoost = IMPORTANCE_KEYWORDS.reduce(
+          (sum, kw) => sum + (nameLow.includes(kw.toLowerCase()) ? 2 : 0), 0
+        );
+        const importanceScore = Math.min(15, baseScore + kwBoost);
+
+        return {
+          name:             fileObj.name,
+          time,
+          timestamp:        ts,
+          type,
+          ext,
+          contentSnippet:   null,  // filled later by buildSummaryList
+          summary:          '',    // filled later
+          importanceScore,
+          relativePath:     fileObj.relativePath,
+          handle:           fileObj.handle || null,
+          _file:            fileObj._file || null,
+          grade:            grade ? grade.label : '其他',
+          gradeObj:         grade,
+          isNoise:          isNoiseFile(fileObj.name, fileObj.relativePath),
+        };
+      }
+
+      /**
+       * Build the compressed summary list from raw files[].
+       * This is the SINGLE entry point for downstream data consumers.
+       * Reads content samples for high-importance text files.
+       */
+      /* ─── localStorage cache helpers ─── */
+      const CACHE_PREFIX = 'unimemory_v2_';
+
+      function getCacheKey(folderName) {
+        return CACHE_PREFIX + folderName.replace(/[^a-zA-Z0-9一-鿿]/g, '_');
+      }
+
+      function cacheSignature(folderName) {
+        // Quick fingerprint: folder name + file count + newest timestamp
+        const sorted = files.length > 0
+          ? [...files].sort((a, b) => b.lastModified - a.lastModified)
+          : [];
+        const newest = sorted[0]?.lastModified || 0;
+        return `${folderName}::${files.length}::${newest}`;
+      }
+
+      function saveSummaryCache(folderName, summaryList) {
+        try {
+          const key = getCacheKey(folderName);
+          const payload = {
+            signature: cacheSignature(folderName),
+            savedAt: Date.now(),
+            count: summaryList.length,
+            data: summaryList,
+            // Strip non-serializable fields (handle, _file are File objects)
+          };
+          // Deep-clone and strip handles for JSON serialization
+          const clean = summaryList.map(s => ({
+            name: s.name, time: s.time, timestamp: s.timestamp,
+            type: s.type, ext: s.ext,
+            contentSnippet: s.contentSnippet,
+            summary: s.summary,
+            importanceScore: s.importanceScore,
+            relativePath: s.relativePath,
+            grade: s.grade, isNoise: s.isNoise,
+          }));
+          payload.data = clean;
+          localStorage.setItem(key, JSON.stringify(payload));
+          console.log('[Cache] Saved', clean.length, 'summaries for', folderName);
+        } catch (e) {
+          console.warn('[Cache] Save failed (maybe quota exceeded):', e.message);
+        }
+      }
+
+      function loadSummaryCache(folderName) {
+        try {
+          const key = getCacheKey(folderName);
+          const raw = localStorage.getItem(key);
+          if (!raw) return null;
+          const payload = JSON.parse(raw);
+          // Validate signature
+          const nowSig = cacheSignature(folderName);
+          if (payload.signature !== nowSig) {
+            console.log('[Cache] Stale — signature mismatch');
+            localStorage.removeItem(key);
+            return null;
+          }
+          // Restore handle references by cross-referencing with files[]
+          const restored = payload.data.map(s => {
+            const match = files.find(f => f.name === s.name && f.lastModified === s.timestamp);
+            return {
+              ...s,
+              handle: match?.handle || null,
+              _file: match?._file || null,
+              gradeObj: getAcademicYear(s.timestamp),
+            };
+          });
+          console.log('[Cache] Hit — loaded', restored.length, 'summaries');
+          return restored;
+        } catch (e) {
+          console.warn('[Cache] Load failed:', e.message);
+          return null;
+        }
+      }
+
+      /** Build summaryList with progress callbacks + caching */
+      async function buildSummaryList(onProgress) {
+        // Phase 1: convert all files to summary structs (fast, no I/O)
+        if (onProgress) onProgress('phase1', 0, files.length);
+        const summaries = files.map(processFileToSummary);
+        if (onProgress) onProgress('phase1', files.length, files.length);
+
+        // Phase 2: sample content from ALL non-noise files — no cap
+        const candidates = summaries
+          .filter(s => !s.isNoise)
+          .sort((a, b) => b.importanceScore - a.importanceScore);
+
+        if (onProgress) onProgress('phase2', 0, candidates.length);
+
+        // Phase 3: read content in parallel-ish batches (increased batch size)
+        const BATCH = 12; // process more files in parallel
+        for (let i = 0; i < candidates.length; i += BATCH) {
+          const batch = candidates.slice(i, i + BATCH);
+          const results = await Promise.allSettled(
+            batch.map(s => readFileContent({ name: s.name, handle: s.handle, _file: s._file }))
+          );
+          results.forEach((r, j) => {
+            if (r.status === 'fulfilled' && r.value) {
+              batch[j].contentSnippet = r.value;
+              batch[j].summary = generateFileSummary(
+                batch[j].name, batch[j].type, batch[j].time, r.value
+              );
+            }
+          });
+          if (onProgress) onProgress('phase2', Math.min(i + BATCH, candidates.length), candidates.length);
+        }
+
+        // Phase 4: generate summaries for remaining files (no content available)
+        for (const s of summaries) {
+          if (!s.summary) {
+            s.summary = generateFileSummary(s.name, s.type, s.time, null);
+          }
+        }
+
+        if (onProgress) onProgress('done', summaries.length, summaries.length);
+        return summaries;
+      }
+
+      /** Build enriched file summary from summaryList (compressed memory layer) */
+      async function buildFileSummary() {
+        const gradeData = [
+          { label: '大一', items: [] },
+          { label: '大二', items: [] },
+          { label: '大三', items: [] },
+          { label: '大四', items: [] },
+        ];
+        let noiseCount = 0;
+        let otherCount = 0;
+
+        for (const s of summaryList) {
+          if (s.isNoise) { noiseCount++; continue; }
+          const gIdx = s.gradeObj ? s.gradeObj.grade - 1 : -1;
+          if (gIdx >= 0 && gIdx < 4) gradeData[gIdx].items.push(s);
+          else otherCount++;
+        }
+
+        const meaningfulTotal = summaryList.filter(s => !s.isNoise).length;
+
+        const byGrade = [];
+        for (const g of gradeData) {
+          const sorted = [...g.items].sort((a, b) => a.timestamp - b.timestamp); // chronological
+
+          // All available content glimpses
+          const contentSamples = sorted
+            .filter(s => s.contentSnippet)
+            .map(s => ({ name: s.name, snippet: s.contentSnippet }));
+
+          // Type distribution
+          const typeCount = {};
+          g.items.forEach(s => {
+            typeCount[s.type] = (typeCount[s.type] || 0) + 1;
+          });
+          const topTypes = Object.entries(typeCount)
+            .sort((a, b) => b[1] - a[1])
+            .map(([t, n]) => `${t}(${n})`);
+
+          // All file names (not capped)
+          const allNames = sorted.map(s => s.name);
+
+          byGrade.push({
+            label: g.label,
+            totalFiles: g.items.length,
+            topTypes,
+            representativeFiles: allNames,
+            contentGlimpses: contentSamples,
+          });
+        }
+
+        return { meaningfulTotal, noiseCount, byGrade, otherCount };
+      }
+
+      /**
+       * Build a narrative-friendly context string (not raw JSON) for the AI.
+       * Each grade becomes a prose paragraph describing what was found.
+       */
+      function buildNarrativeContext(byGrade, meaningfulTotal, noiseCount, otherCount) {
+        const icons = { '大一': '🏫', '大二': '💻', '大三': '📊', '大四': '🎯' };
+        let ctx = `以下是这位同学大学四年的完整文件记录。请覆盖该学年发生的所有类别事件，不要遗漏任何重要经历。\n\n`;
+        ctx += `四年总计 ${meaningfulTotal} 个有效文件`;
+        if (noiseCount > 0) ctx += `（已过滤 ${noiseCount} 个噪音文件）`;
+        ctx += `。\n\n`;
+
+        for (const g of byGrade) {
+          if (g.totalFiles === 0) continue;
+          const icon = icons[g.label] || '';
+          ctx += `═══ ${icon} ${g.label}（${g.totalFiles} 个文件）═══\n`;
+          ctx += `类型分布：${g.topTypes.join('、')}\n\n`;
+
+          // Group files into thematic clusters based on filename patterns
+          const themes = groupFilesByTheme(g.representativeFiles);
+          for (const [theme, files] of Object.entries(themes)) {
+            if (files.length === 0) continue;
+            ctx += `【${theme}】\n`;
+            for (const f of files) ctx += `  · ${f}\n`;
+            ctx += `\n`;
+          }
+
+          if (g.contentGlimpses.length > 0) {
+            ctx += `内容片段：\n`;
+            for (const c of g.contentGlimpses) {
+              ctx += `  · ${c.name}: ${c.snippet.slice(0, 100)}\n`;
+            }
+            ctx += `\n`;
+          }
+        }
+
+        if (otherCount > 0) ctx += `另有 ${otherCount} 个文件在以上学年之外。\n`;
+
+        ctx += `\n以上是你需要覆盖的全部素材。请系统性地写——该学年经历的每一类事件（课程、项目、社团、实习、申请、考试、毕业等）都要提及。文件名融入叙事，不用顿号列清单。重点处 <strong> 加粗。`;
+        return ctx;
+      }
+
+      /** Group filenames into thematic clusters */
+      function groupFilesByTheme(files) {
+        const themes = {};
+        const rules = [
+          ['课程学习', /作业|hw|homework|实验|lab|报告|report|考试|exam|习题|练习|试卷|试题|教材|课件|lecture|slide|笔记|note|习题|答案|解答|教学大纲|教学计划|成绩|学籍|培养方案|保研|转专业|辅修|双学位|重修|补考/],
+          ['项目/课设', /项目|project|课设|课程设计|大作业|实训|实践/],
+          ['竞赛/科研', /竞赛|比赛|大创|创新|创业|挑战杯|互联网\+|数学建模|电赛|ACM|蓝桥杯|论文|paper|专利|著作权|软著|科研|课题|实验/],
+          ['实习/工作', /实习|intern|简历|resume|CV|招聘|面试|求职|笔试|offer|录用|入职|离职|证明|鉴定/],
+          ['升学/留学', /录取|申请|留学|出国|雅思|托福|GRE|GMAT|考研|保研|推免|PS\b|personal.statement|推荐信|文书|个人陈述|研究计划|联系导师/],
+          ['毕业/论文', /论文|毕设|毕业设计|答辩|开题|中期|结题|文献综述|外文翻译|查重|盲审|毕业证|学位证|毕业照|毕业典礼|离校/],
+          ['社团/组织', /社团|学生会|团委|入党|志愿书|思想汇报|活动|策划|总结|志愿|公益|支教|社会实践|劳动教育|形势政策/],
+          ['生活/其他', /.*/]
+        ];
+        for (const f of files) {
+          for (const [theme, re] of rules) {
+            if (re.test(f)) {
+              if (!themes[theme]) themes[theme] = [];
+              themes[theme].push(f);
+              break;
+            }
+          }
+        }
+        return themes;
+      }
+
+      /**
+       * Pre-scan all filenames + content snippets for identity clues:
+       * school name, student ID, degree level, personal name.
+       * Returns a summary string to inject into the AI prompt.
+       */
+      function scanIdentityClues() {
+        const schoolFreq = new Map();
+        const idFreq = new Map();
+        const nameFreq = new Map();
+        const degreeSet = new Set();
+
+        // Words that are NEVER school names even if they precede 大学/学院
+        const schoolBlacklist = new Set([
+          '仅供', '参考', '详见', '附件', '下载', '来源', '原文', '转载', '转自', '引自',
+          '选自', '节选', '摘自', '来源自', '出自', '转载自', '原载', '原载于',
+          '版权所有', '版权', '联系', '咨询', '电话', '邮箱', '地址', '网址',
+          '我校', '本校', '母校', '贵校', '他校', '某校', '该校', '此校',
+        ]);
+
+        // Words that are NEVER person names
+        const nameBlacklist = new Set([
+          '创新训练', '创业计划', '项目申请', '课程设计', '毕业设计', '期末作业',
+          '期中考试', '期末考试', '实验报告', '实习报告', '调研报告', '文献综述',
+          '开题报告', '中期报告', '结题报告', '学年论文', '毕业论文', '答辩申请',
+          '转专业', '思想汇报', '入党申请', '社团活动', '志愿者', '社会实践',
+          '形势政策', '思想道德', '马克思主义', '毛泽东思想', '习思想',
+          '大学生', '研究生', '本科生', '博士生', '留学生', '交换生',
+          '奖学金', '助学金', '助学贷款', '困难补助', '勤工俭学',
+          '培养方案', '教学计划', '课程表', '成绩单', '学籍', '学号',
+          '申请材料', '证明材料', '推荐信', '个人陈述', '研究计划',
+        ]);
+
+        for (const s of summaryList) {
+          if (s.isNoise) continue;
+          const text = s.name + ' ' + (s.contentSnippet || '') + ' ' + s.relativePath;
+
+          // School detection — with blacklist
+          const schoolRe = /([一-鿿]{2,6})(大学|学院)/gi;
+          let sm;
+          while ((sm = schoolRe.exec(text)) !== null) {
+            const candidate = sm[0];
+            // Find the full school name (what comes before 大学/学院)
+            const fullMatch = text.slice(Math.max(0, sm.index - 6), sm.index + sm[0].length);
+            // Check blacklist on the prefix part
+            const prefix = sm[1];
+            if (schoolBlacklist.has(prefix)) continue;
+            if (schoolBlacklist.has(fullMatch.slice(0, 2))) continue;
+            // Dedup: if "河海大学大学" → normalize to "河海大学"
+            const clean = candidate.replace(/(大学|学院)\1+/, '$1');
+            schoolFreq.set(clean, (schoolFreq.get(clean) || 0) + 1);
+          }
+
+          // Degree
+          if (/本科|学士|bachelor|undergraduate/i.test(text)) degreeSet.add('本科/学士');
+          if (/硕士|研究生|master|graduate/i.test(text)) degreeSet.add('硕士/研究生');
+
+          // Student ID
+          const idRe = /\b(\d{8,12})\b/g;
+          let im;
+          while ((im = idRe.exec(text)) !== null) {
+            const id = im[1];
+            if (/^\d{8,12}$/.test(id)) idFreq.set(id, (idFreq.get(id) || 0) + 1);
+          }
+
+          // Name — ONLY from personal document filename patterns
+          // Name must be 2-3 Chinese chars followed by personal doc keywords
+          const fnRe = /([一-鿿]{2,3})(?:同学)?(?=简历|Offer|offer|PS\b|CV\b|个人陈述|入党|志愿书|鉴定表|答辩|成绩单|雅思|托福|准考证|学籍|毕业证|学位证)/;
+          const fnMatch = s.name.match(fnRe);
+          if (fnMatch) {
+            const n = fnMatch[1];
+            if (!nameBlacklist.has(n)) nameFreq.set(n, (nameFreq.get(n) || 0) + 1);
+          }
+
+          // English name in personal filenames
+          const enRe = /([A-Z][a-z]+)[ _]([A-Z][a-z]+)(?=.*(?:简历|Offer|PS|CV|Personal|Statement|Essay|SOP))/i;
+          const enMatch = s.name.match(enRe);
+          if (enMatch) {
+            const full = enMatch[1] + ' ' + enMatch[2];
+            nameFreq.set(full, (nameFreq.get(full) || 0) + 1);
+          }
+
+          // Name markers in content: "姓名：石一锐" "学生 石一锐"
+          const nmRe = /(?:姓名|学生|作者|申请人|答辩人|撰写人)[：:\s]+([一-鿿]{2,3})(?:\s|$|，|。|,|\.)/g;
+          let nm;
+          while ((nm = nmRe.exec(text)) !== null) {
+            const n = nm[1];
+            if (!nameBlacklist.has(n)) nameFreq.set(n, (nameFreq.get(n) || 0) + 1);
+          }
+        }
+
+        const top = (map, n) => [...map.entries()].sort((a, b) => b[1] - a[1]).slice(0, n).map(([k, v]) => `${k}(${v}次)`);
+        const topSchool = top(schoolFreq, 1)[0] || '';
+        const topID = top(idFreq, 1)[0] || '';
+        const topName = top(nameFreq, 1)[0] || '';
+
+        let result = '【系统扫描结果——出现频率最高的即为用户本人，告别语必须使用】';
+        if (topSchool) result += `\n学校：${topSchool}`;
+        if (topID) result += `\n学号：${topID}`;
+        if (topName) result += `\n姓名：${topName}`;
+        if (degreeSet.size > 0) result += `\n学位：${[...degreeSet].join('、')}`;
+        if (!topSchool && !topName) result += '\n（未扫描到，请从文件名中查找）';
+
+        console.log('[Identity Scanner]', result);
+        return result;
+      }
+
+      btnMemoir.addEventListener('click', async () => {
+        const summary = await buildFileSummary();
+
+        // Show loading
+        memoirContainer.innerHTML = `
+          <div class="scan-progress">
+            <div class="spinner"></div>
+            <span id="memoirLoadingText">正在生成大学回忆...</span>
+          </div>`;
+        btnMemoir.disabled = true;
+
+        let html = '';
+
+        // ── Path A: AI ──
+        if (apiKey) {
+          try {
+            const loadingEl = document.getElementById('memoirLoadingText');
+            if (loadingEl) loadingEl.textContent = '正在连接 AI...';
+
+            const provider = apiProvider.value;
+            const endpoint = provider === 'deepseek'
+              ? 'https://api.deepseek.com/v1/chat/completions'
+              : 'https://api.openai.com/v1/chat/completions';
+            const model = provider === 'deepseek' ? 'deepseek-chat' : 'gpt-4o-mini';
+
+            const systemPrompt = `你是一位"数字回忆作家"。你拥有一份极为特殊的材料——一位同学从 2022 年秋到 2026 年夏，在电脑上留下的每一个文件的影子。
+
+这些文件不是冰冷的数据。它们是一个人的四年：从 18 岁到 22 岁，从高考后的那个夏天到穿着学士服的六月。你的任务，是根据这些文件的类型、名称、数量变化、内容片段，**把数据还原成一个活生生的人的大学传记**。
+
+⚠️ 核心原则：回忆不是在回忆文件。文件只是载体。你要写的，是这个人用这些文件做了什么事情——选课、转专业、做大创、写论文、投简历、申学校。文件名只是证据，不是主角。
+
+这不是数据报告，不是工作总结，这是一封写给自己的信——一封跨越四年的时光信。
+
+═══════════════════════════════════════
+🎯 核心使命
+═══════════════════════════════════════
+
+你要写一篇完整的、情感充沛的"大学四年毕业回忆录"。覆盖大一到四每一个学年，每个学年按文件提供的类别（课程学习、项目课设、竞赛科研、实习工作、升学研究、毕业论文、社团组织等）系统性地叙述，不要遗漏任何类别。即使某类文件很少，也要提到——缺失本身就是信息。推测不叫编造。
+
+═══════════════════════════════════════
+📐 输出结构（必须严格遵守）
+═══════════════════════════════════════
+
+<h3>🎓 引子 · 数字足迹</h3>
+<h3>🏫 大一 · 启程</h3>
+<h3>💻 大二 · 奔涌</h3>
+<h3>📊 大三 · 攀岩</h3>
+<h3>🎯 大四 · 回响</h3>
+<h3>🌟 尾声 · 毕业快乐</h3>
+—— 最后一句告别语：模板"再见了，[学校]的[学号]号同学[姓名]。祝你[祝福语]。"
+每次措辞可变，学校/学号/姓名必须原样保留。
+
+═══════════════════════════════════════
+✍️ 写作风格
+═══════════════════════════════════════
+
+- 第二人称"你"贯穿全文
+- 温暖、真诚、有画面感，像一个了解你的人写的
+- 多用比喻和意象——把文件比作沉积岩、星空、河流、台阶，让数字有画面
+- 文件名融入叙事，不是列举。每学年最多提 2-3 个最核心的文件名，其余全部内化用自己的话解读。不是"xxx.pdf、yyy.doc"，而是"那个创新创业项目""那份转专业申请"这样自然的指代
+- 用 <strong> 对重点加粗：反复出现的事件、关键转折点、情感高潮句——让读者一眼看到重点
+- 感官细节 + 修辞手法："还记得吗？""你一定没忘记..."
+- 不确定用"也许""大概""说不定"
+
+═══════════════════════════════════════
+📊 数据解读指南
+═══════════════════════════════════════
+PDF/Word/PPT→报告  |  代码→项目  |  笔记→学习
+图片→生活记录  |  简历→求职  |  文件密集→期末
+命名变有序→成长  |  子文件夹→学会管理
+
+═══════════════════════════════════════
+📏 格式要求（严格遵守）
+═══════════════════════════════════════
+
+- 输出纯 HTML，严禁使用 markdown 语法（禁止 # ## --- 以及代码块）
+- 章节标题必须用 <h3>，段落必须用 <p> 包裹
+- 情感高潮处必须用 <strong> 加粗
+- 关键数字必须用 <span class="highlight"> 包裹
+- 禁止使用 <ul> <ol> <li> <table>`;
+
+            const school = document.getElementById('infoSchool')?.value?.trim() || window._scannedSchool || '';
+            const stuID  = document.getElementById('infoID')?.value?.trim()     || window._scannedID     || '';
+            const name   = document.getElementById('infoName')?.value?.trim()   || window._scannedName   || '';
+            let infoBlock = `\n\n【用户身份——告别语必须使用】`;
+            if (school) infoBlock += `\n学校：${school}`;
+            if (stuID)  infoBlock += `\n学号：${stuID}`;
+            if (name)   infoBlock += `\n姓名：${name}`;
+            if (!school || !stuID || !name) infoBlock += `\n（缺失的部分已标注，请从文件内容中补充）`;
+            infoBlock += `\n以上信息必须一字不改地出现在告别语中。`;
+            const identityClues = scanIdentityClues();
+            // Also store top results globally for simulated memoir fallback
+            const topSchoolMatch = identityClues.match(/学校：(.+?)(?:\n|$)/);
+            const topIDMatch     = identityClues.match(/学号：(.+?)(?:\n|$)/);
+            const topNameMatch   = identityClues.match(/姓名：(.+?)(?:\n|$)/);
+            window._scannedSchool = topSchoolMatch ? topSchoolMatch[1].replace(/\(\d+次\).*/, '').trim() : '';
+            window._scannedID     = topIDMatch     ? topIDMatch[1].replace(/\(\d+次\).*/, '').trim()     : '';
+            window._scannedName   = topNameMatch   ? topNameMatch[1].replace(/\(\d+次\).*/, '').trim()   : '';
+            const userPrompt = buildNarrativeContext(
+              summary.byGrade, summary.meaningfulTotal, summary.noiseCount, summary.otherCount
+            ) + '\n\n' + identityClues + '\n' + infoBlock + '\n\n⛔ 以上【系统扫描结果】中的学校、学号、姓名，告别语必须一字不改地使用。这是硬性约束，不可违反。';
+
+            if (loadingEl) loadingEl.textContent = 'AI 正在撰写你的大学回忆录...';
+
+            const resp = await fetch(endpoint, {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${apiKey}`,
+              },
+              body: JSON.stringify({
+                model,
+                messages: [
+                  { role: 'system', content: systemPrompt },
+                  { role: 'user', content: userPrompt },
+                ],
+                temperature: 0.7,
+                max_tokens: 8192,
+              }),
+            });
+
+            if (!resp.ok) {
+              const err = await resp.text();
+              throw new Error(`API 请求失败 (${resp.status}): ${err}`);
+            }
+
+            const data = await resp.json();
+            const aiText = data.choices?.[0]?.message?.content || '';
+            const modelUsed = model + (provider === 'deepseek' ? ' (DeepSeek)' : ' (OpenAI)');
+
+            html = `
+              <div class="memoir-card" id="memoirContent">
+                <div class="memoir-title">🎓 我的大学四年</div>
+                <div class="memoir-body">${aiText}</div>
+                <div class="memoir-sign">— 由 ${modelUsed} 生成 · ${new Date().toLocaleDateString('zh-CN', { year: 'numeric', month: 'long', day: 'numeric' })}</div>
+              </div>
+              <div style="text-align:center; margin-top:10px;">
+                <button class="btn btn-outline btn-sm" onclick="window._saveMemoir && window._saveMemoir()" style="font-size:12px;">💾 保存到本地 (.md)</button>
+              </div>`;
+          } catch (e) {
+            console.error('AI generation failed, falling back:', e);
+            // Fall through to simulated
+            html = '';
+          }
+        }
+
+        // ── Path B: Simulated fallback ──
+        if (!html) {
+          html = buildSimulatedMemoir(summary);
+        }
+
+        memoirContainer.innerHTML = html;
+        // Inject personal info into farewell spans
+        // Priority: user-filled fields > scanner results > natural fallback
+        const infoSchoolEl = document.getElementById('infoSchool');
+        const infoIDEl     = document.getElementById('infoID');
+        const infoNameEl   = document.getElementById('infoName');
+        const s = infoSchoolEl?.value?.trim() || window._scannedSchool || '';
+        const i = infoIDEl?.value?.trim()     || window._scannedID     || '';
+        const n = infoNameEl?.value?.trim()   || window._scannedName  || '';
+        const schoolEl = document.getElementById('farewellSchool');
+        const idEl    = document.getElementById('farewellID');
+        const nameEl  = document.getElementById('farewellName');
+        if (schoolEl) schoolEl.textContent = s || '母校';
+        if (idEl && i) idEl.textContent = i;
+        if (idEl && !i) idEl.parentNode.textContent = idEl.parentNode.textContent.replace('的XXXXXXXX号同学', '的同学');
+        if (nameEl) nameEl.textContent = n || '同学';
+        lastMemoirHTML = html;  // cache for save
+        btnMemoir.disabled = false;
+        btnMemoir.textContent = apiKey ? '🤖 重新生成' : '🔄 重新生成';
+      });
+
+      /** Simulated memoir — narrative style with chapter headings */
+      function buildSimulatedMemoir(summary) {
+        const { meaningfulTotal, noiseCount, byGrade, otherCount } = summary;
+        const chapters = [
+          { title: '大一 · 启程', icon: '🏫', mood: '新鲜、探索、适应' },
+          { title: '大二 · 奔涌', icon: '💻', mood: '成长、项目、忙碌' },
+          { title: '大三 · 攀岩', icon: '📊', mood: '焦虑、选择、冲刺' },
+          { title: '大四 · 回响', icon: '🎯', mood: '告别、收获、回望' },
+        ];
+
+        const maxIdx = byGrade.reduce((best, g, i) => (g.totalFiles > byGrade[best].totalFiles) ? i : best, 0);
+        const peak = chapters[maxIdx];
+
+        // Pick 1-2 most meaningful files per grade (not a list dump)
+        function pickKeyFiles(files, n) {
+          return (files || []).slice(0, n).filter(f => f && f.length > 3 && f.length < 60);
+        }
+
+        let html = `
+          <div class="memoir-card">
+            <div class="memoir-title">🎓 我的大学四年</div>
+            <div class="memoir-body">
+              <p>
+                翻看这台电脑，<span class="highlight">${meaningfulTotal} 个文件</span>安静地躺在 Desktop 的角落里。
+                它们不只是文件——是凌晨三点的台灯，是考试周图书馆的咖啡味，是 deadline 前最后五分钟的心跳。
+              </p>
+              <p>
+                从 2022 年夏天到 2026 年夏天，<strong>一部由文件写成的编年史</strong>。
+                ${noiseCount > 0 ? '系统自动过滤了 ' + noiseCount + ' 个缓存和配置——那些不是回忆，只是噪音。' : ''}
+              </p>`;
+
+        for (let i = 0; i < 4; i++) {
+          const g = byGrade[i];
+          const ch = chapters[i];
+          const prev = i > 0 ? byGrade[i - 1] : null;
+          const trend = prev ? (g.totalFiles > prev.totalFiles ? '涨到了' : g.totalFiles < prev.totalFiles ? '回落到' : '持平在') : '';
+          const keys = pickKeyFiles(g.representativeFiles, 3);
+          const contents = (g.contentGlimpses || []).slice(0, 1);
+          const topType = g.topTypes.length ? g.topTypes[0].split('(')[0] : '文件';
+
+          html += `<h3>${ch.icon} ${ch.title}</h3>`;
+
+          if (g.totalFiles === 0) {
+            html += `<p>那一年，桌面上几乎没留下什么痕迹。也许你在别处存档，也许那段时间你更专注于线下的生活。</p>`;
+          } else {
+            // Narrative paragraph — not a file list
+            let para = `<p>`;
+            if (i === 0) {
+              para += `<strong>${g.totalFiles} 个文件</strong>，稀疏却珍贵。你刚进大学，一切新鲜。`;
+              if (keys.length > 0) para += `桌面上的 <em>${keys[0]}</em> 记录着你最初的探索——那是你第一次以一个大学生的身份保存一份文件。`;
+              if (keys.length > 1) para += `后来的 <em>${keys[1]}</em>，也许是你第一次为了一门课熬夜的成果。`;
+              para += `那一年你还不会整理，文件名随意，但每个文件都是新鲜的。`;
+            } else if (i === 1) {
+              para += `文件${trend}<strong>${g.totalFiles} 个</strong>。大二的你突然忙起来了——`;
+              if (keys.length > 0) para += `<em>${keys[0]}</em> 是你扎进项目的证据，`;
+              if (keys.length > 1) para += `<em>${keys[1]}</em> 见证了你第一次和队友为一个方案争论到深夜。`;
+              para += `课设、社团、比赛，生活不再只有课本，开始有了真正的"项目"。`;
+            } else if (i === 2) {
+              para += `<strong>${g.totalFiles} 个文件</strong>。${peak.title === ch.title ? '这是你最忙碌的一年。' : ''}`;
+              if (keys.length > 0) para += `翻开 <em>${keys[0]}</em>，`;
+              if (keys.length > 1) para += `再看一眼 <em>${keys[1]}</em>，`;
+              para += `那是你在图书馆从早坐到晚的日子。焦虑是真的——但方向也渐渐清晰了。`;
+            } else {
+              para += `<strong>${g.totalFiles} 个文件</strong>。`;
+              if (keys.length > 0) para += `从 <em>${keys[0]}</em> 开始，`;
+              para += `到简历的第无数个版本——每一个"最终版"都是一个小小的仪式。`;
+              para += `回看四年，从"新建文件夹(3)"到条理清晰的目录树，<strong>你用了整整四年。</strong>`;
+            }
+            // Sprinkle a content glimpse if available
+            if (contents.length > 0) {
+              const snippet = contents[0].snippet.replace(/"/g, '').slice(0, 40);
+              if (snippet.length > 5) para += ` 记得读到过"${snippet}..."——那时的认真，现在想想很可爱。`;
+            }
+            para += `</p>`;
+            html += para;
+          }
+        }
+
+        html += `
+              <p style="margin-top:20px;">
+                <strong>一共 <span class="highlight">${meaningfulTotal}</span> 个文件。</strong>
+                每一个都曾陪你在深夜里亮着屏幕。它们是四年青春的碎片，
+                是你从 18 岁走到 22 岁留下的脚印。
+              </p>
+              <p>
+                ${peak.title}是你最忙的时候，但四年的重量不是由文件数量定义的——
+                有些最重要的东西，永远不会出现在 Desktop 上。
+              </p>
+              ${otherCount > 0 ? '<p>还有 ' + otherCount + ' 个文件在时光之外安静躺着，或许是高中的尾巴，或许是未来的序章。</p>' : ''}
+              <p><strong>再见了，<span id="farewellSchool">XX大学</span>的<span id="farewellID">XXXXXXXX</span>号同学<span id="farewellName">XXX</span>。毕业快乐，你的故事才刚刚开始。</strong></p>
+            </div>
+            <div class="memoir-sign">— UniMemory AI 自动生成（离线模式） · ${new Date().toLocaleDateString('zh-CN', { year: 'numeric', month: 'long', day: 'numeric' })}</div>
+          </div>
+          <div style="text-align:center; margin-top:10px;">
+            <button class="btn btn-outline btn-sm" onclick="window._saveMemoir && window._saveMemoir()" style="font-size:12px;">💾 保存到本地 (.md)</button>
+          </div>`;
+
+        return html;
+      }
+
+      /* ================================================================
+         Q&A Chat
+         ================================================================ */
+
+      /** Build a compact timeline context from summaryList */
+      function buildChatContext() {
+        const meaningful = summaryList.filter(s => !s.isNoise);
+        let ctx = '## 用户文件时间线\n\n';
+        ctx += `有效文件：${meaningful.length}（总计 ${summaryList.length}）\n`;
+
+        // Collect folder stats
+        const folderMap = new Map(); // folder path → count
+        for (const s of meaningful) {
+          const dir = getDirPath(s.relativePath) || '(根目录)';
+          folderMap.set(dir, (folderMap.get(dir) || 0) + 1);
+        }
+        const topFolders = [...folderMap.entries()]
+          .sort((a, b) => b[1] - a[1]).slice(0, 8);
+        ctx += `主要文件夹：${topFolders.map(([d, n]) => `${d}(${n})`).join('、')}\n\n`;
+
+        // Timeline by month
+        const byYearMonth = new Map();
+        for (const s of meaningful) {
+          const ym = s.time.slice(0, 7);
+          if (!byYearMonth.has(ym)) byYearMonth.set(ym, []);
+          byYearMonth.get(ym).push(s);
+        }
+
+        const sortedKeys = [...byYearMonth.keys()].sort();
+        for (const ym of sortedKeys) {
+          const group = byYearMonth.get(ym);
+          ctx += `### ${ym}（${group[0].grade}）— ${group.length} 个文件\n`;
+          const sample = group.slice(0, 12).map(s => {
+            const dir = getDirPath(s.relativePath);
+            const pathStr = dir ? ` [${dir}]` : '';
+            return `  - ${s.name}${pathStr} (${s.time.slice(5)})`;
+          }).join('\n');
+          ctx += sample + '\n';
+          if (group.length > 12) ctx += `  ... 还有 ${group.length - 12} 个文件\n`;
+          ctx += '\n';
+        }
+
+        const sorted = [...meaningful].sort((a, b) => a.timestamp - b.timestamp);
+        ctx += `最早：${sorted[0].name} [${getDirPath(sorted[0].relativePath) || '根目录'}]（${sorted[0].time}）\n`;
+        ctx += `最新：${sorted[sorted.length-1].name} [${getDirPath(sorted[sorted.length-1].relativePath) || '根目录'}]（${sorted[sorted.length-1].time}）\n`;
+        return ctx;
+      }
+
+      /**
+       * Layer 1 — Fast match against summaryList.
+       * Returns summary + contentSnippet. No I/O.
+       */
+      function matchSummaries(question) {
+        const q = question.toLowerCase();
+        const stopWords = new Set(['的','了','是','在','我','有','和','就','不','人','都','一','个','上','也','很','到','说','要','去','你','会','着','没有','看','好','自己','这','那个','什么','怎么','哪','为什么','如何','多少','多久']);
+        const keywords = q.split(/[\s，。？?！!、\.,]+/).filter(w => w.length > 1 && !stopWords.has(w));
+
+        // Also search in summary text
+        const scored = summaryList
+          .filter(s => !s.isNoise)
+          .map(s => {
+            const nameLow = s.name.toLowerCase();
+            const pathLow = s.relativePath.toLowerCase();
+            const summaryLow = s.summary.toLowerCase();
+            let score = 0;
+            for (const kw of keywords) {
+              if (nameLow.includes(kw)) score += 4;
+              if (pathLow.includes(kw)) score += 2;
+              if (summaryLow.includes(kw)) score += 1;
+            }
+            return { summary: s, score };
+          })
+          .filter(x => x.score > 0)
+          .sort((a, b) => b.score - a.score);
+
+        // Top 5 for fast answer
+        return scored.slice(0, 5).map(({ summary: s, score }) => ({
+          name: s.name,
+          relativePath: s.relativePath,
+          folder: getDirPath(s.relativePath) || '根目录',
+          date: s.time,
+          type: s.type,
+          grade: s.grade,
+          score,
+          summary: s.summary,
+          snippet: (s.contentSnippet || '').slice(0, 200),
+        }));
+      }
+
+      /**
+       * Layer 2 — Deep read original file (on-demand, slow).
+       * Only called when Layer 1 summary is insufficient.
+       */
+      async function deepReadFile(fileName) {
+        // Match by name or relativePath
+        const found = summaryList.find(s =>
+          (s.name === fileName || s.relativePath === fileName) && !s.isNoise
+        );
+        if (!found) return null;
+        const content = await readFileContent({
+          name: found.name,
+          handle: found.handle,
+          _file: found._file,
+        });
+        return content ? content.slice(0, 1000) : null;
+      }
+
+      function addChatBubble(role, text) {
+        const now = new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
+        const avatar = role === 'user' ? '👤' : '🧠';
+        const div = document.createElement('div');
+        div.className = 'chat-msg ' + role;
+        div.innerHTML = `
+          <div class="chat-avatar">${avatar}</div>
+          <div>
+            <div class="chat-bubble">${text}</div>
+            <div class="chat-time">${now}</div>
+          </div>`;
+        chatArea.appendChild(div);
+        chatArea.scrollTop = chatArea.scrollHeight;
+      }
+
+      /** Send message — Layer 1 (summaries) → fallback Layer 2 (deep read) */
+      async function sendChatMessage(question) {
+        addChatBubble('user', question);
+
+        const loadingDiv = document.createElement('div');
+        loadingDiv.className = 'chat-msg ai';
+        loadingDiv.innerHTML = `
+          <div class="chat-avatar">🧠</div>
+          <div><div class="chat-bubble"><span class="spinner" style="display:inline-block;"></span> 正在搜索文件摘要...</div></div>`;
+        chatArea.appendChild(loadingDiv);
+        chatArea.scrollTop = chatArea.scrollHeight;
+
+        try {
+          const provider = apiProvider.value;
+          const endpoint = provider === 'deepseek'
+            ? 'https://api.deepseek.com/v1/chat/completions'
+            : 'https://api.openai.com/v1/chat/completions';
+          const model = provider === 'deepseek' ? 'deepseek-chat' : 'gpt-4o-mini';
+
+          // Layer 1: fast match against summaries
+          const matched = matchSummaries(question);
+
+          const systemPrompt = `你是 UniMemory 文件助手。系统已为你预计算了每个文件的 AI 摘要（summary 字段）——这是对文件内容的精炼概括。
+
+回答策略（严格按优先级）：
+1. **优先使用摘要回答** — 每个匹配文件的 summary 字段已经包含了文件的主题、类型和内容要点
+2. **摘要足以回答 90% 的问题** — 如"某段时间在做什么""这是什么文件""那年我在学什么"
+3. **只有当用户明确问"这个文件具体写了什么/代码逻辑是什么"时**，才需要用 snippet 字段提供细节
+4. 如果摘要+snippet 都不够，直接告诉用户"摘要信息有限，需要深读这个文件吗？"
+
+规则：
+- 回答控制在 3-6 句话
+- 用 HTML 的 <p> 和 <strong> 标签
+- 语气像朋友聊天，可以引用文件名增加亲切感
+- 不要编造摘要中不存在的信息`;
+
+          const context = buildChatContext();
+
+          const messages = [
+            { role: 'system', content: systemPrompt },
+            { role: 'user', content: context },
+          ];
+
+          if (matched.length > 0) {
+            // Compact format: summary-first, snippet as backup
+            const block = '## 匹配文件（摘要优先）\n\n' + matched.map(m =>
+              `**${m.name}** [📁 ${m.folder}] [${m.type} · ${m.grade} · ${m.date}]\n📝 摘要：${m.summary}${m.snippet ? '\n📄 内容片段：' + m.snippet : ''}`
+            ).join('\n\n');
+            messages.push({ role: 'user', content: block });
+          } else {
+            messages.push({ role: 'user', content: '（未匹配到相关文件，请根据时间线概览回答）' });
+          }
+
+          messages.push({ role: 'user', content: question });
+
+          loadingDiv.innerHTML = `
+            <div class="chat-avatar">🧠</div>
+            <div><div class="chat-bubble"><span class="spinner" style="display:inline-block;"></span> ${matched.length > 0 ? '匹配到 ' + matched.length + ' 个文件，分析摘要中...' : '思考中...'}</div></div>`;
+
+          const resp = await fetch(endpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey}` },
+            body: JSON.stringify({
+              model, messages,
+              temperature: 0.65,
+              max_tokens: 900,
+            }),
+          });
+
+          loadingDiv.remove();
+
+          if (!resp.ok) {
+            const errText = await resp.text();
+            throw new Error(`API ${resp.status}: ${errText}`);
+          }
+
+          const data = await resp.json();
+          let answer = data.choices?.[0]?.message?.content || '抱歉，没有收到回复。';
+
+          // Layer 2: if AI suggests deep read, try it
+          if (/深读|需要读取原|内容不足|无法确定/.test(answer) && matched.length > 0) {
+            addChatBubble('ai', answer);
+            addChatBubble('ai', '🔍 让我深读最匹配的文件...');
+            const deepContent = await deepReadFile(matched[0].name);
+            if (deepContent) {
+              const deepBlock = `## 深读 ${matched[0].name}\n> ${deepContent.slice(0, 800)}`;
+              const resp2 = await fetch(endpoint, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey}` },
+                body: JSON.stringify({
+                  model, temperature: 0.5, max_tokens: 600,
+                  messages: [
+                    { role: 'system', content: '根据以下文件内容回答用户问题。控制在4句话以内。' },
+                    { role: 'user', content: deepBlock },
+                    { role: 'user', content: question },
+                  ],
+                }),
+              });
+              if (resp2.ok) {
+                const data2 = await resp2.json();
+                answer = data2.choices?.[0]?.message?.content || answer;
+              }
+            }
+            addChatBubble('ai', answer);
+          } else {
+            addChatBubble('ai', answer);
+          }
+        } catch (e) {
+          loadingDiv.remove();
+          console.error('Chat error:', e);
+          addChatBubble('ai', '抱歉，暂时无法回答。<br><small>' + esc(e.message) + '</small>');
+        }
+      }
+
+      // Send button
+      btnChatSend.addEventListener('click', () => {
+        const q = chatInput.value.trim();
+        if (!q) return;
+        chatInput.value = '';
+        sendChatMessage(q);
+      });
+
+      // Enter key
+      chatInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          const q = chatInput.value.trim();
+          if (!q) return;
+          chatInput.value = '';
+          sendChatMessage(q);
+        }
+      });
+
+      // Suggestion chips
+      chatSuggestions.addEventListener('click', (e) => {
+        if (e.target.classList.contains('chat-chip')) {
+          chatInput.value = e.target.textContent;
+          sendChatMessage(e.target.textContent);
+        }
+      });
+
+      /* ─── Shared helpers ─── */
+
+      /**
+       * Map a timestamp to academic year.
+       * Returns { grade, label, range, cssClass, icon } or null.
+       */
+      function getAcademicYear(ts) {
+        const d = new Date(ts);
+        const y = d.getFullYear();
+        const m = d.getMonth() + 1;
+        if ((y === 2022 && m >= 8) || (y === 2023 && m <= 8))
+          return { grade: 1, label: '大一', range: '2022.08 — 2023.08', cssClass: 'g1', icon: '🎓' };
+        if ((y === 2023 && m >= 9) || (y === 2024 && m <= 8))
+          return { grade: 2, label: '大二', range: '2023.09 — 2024.08', cssClass: 'g2', icon: '📚' };
+        if ((y === 2024 && m >= 9) || (y === 2025 && m <= 8))
+          return { grade: 3, label: '大三', range: '2024.09 — 2025.08', cssClass: 'g3', icon: '📖' };
+        if ((y === 2025 && m >= 9) || (y === 2026 && m <= 6))
+          return { grade: 4, label: '大四', range: '2025.09 — 2026.06', cssClass: 'g4', icon: '🎯' };
+        return null;
+      }
+
+      function getFileIcon(name) {
+        const ext = name.split('.').pop()?.toLowerCase();
+        const map = {
+          pdf:'📕', doc:'📘', docx:'📘', xls:'📗', xlsx:'📗',
+          ppt:'📙', pptx:'📙', txt:'📝', md:'📝',
+          jpg:'🖼️', jpeg:'🖼️', png:'🖼️', gif:'🖼️', svg:'🖼️', webp:'🖼️',
+          mp3:'🎵', wav:'🎵', flac:'🎵', mp4:'🎬', mov:'🎬', avi:'🎬',
+          zip:'📦', rar:'📦', '7z':'📦', tar:'📦', gz:'📦',
+          js:'📜', ts:'📜', py:'📜', html:'📜', css:'📜', json:'📜',
+          exe:'⚙️', dmg:'⚙️',
+        };
+        return map[ext] || '📄';
+      }
+
+      /** e.g. "sub/nested/" → "sub/nested" or "" for root files */
+      function getDirPath(relativePath) {
+        const lastSlash = relativePath.lastIndexOf('/');
+        return lastSlash === -1 ? '' : relativePath.slice(0, lastSlash);
+      }
+
+      function fmtDate(ts) {
+        return new Date(ts).toLocaleDateString('zh-CN', {
+          year: 'numeric', month: '2-digit', day: '2-digit',
+          hour: '2-digit', minute: '2-digit',
+        });
+      }
+
+      function fmtFull(ts) {
+        return new Date(ts).toLocaleString('zh-CN', {
+          year: 'numeric', month: '2-digit', day: '2-digit',
+          hour: '2-digit', minute: '2-digit', second: '2-digit',
+        });
+      }
+
+      function timeAgo(ts, now) {
+        const diff = now - ts;
+        const mins = Math.floor(diff / 60000);
+        if (mins < 1) return '刚刚';
+        if (mins < 60) return `${mins} 分钟前`;
+        const hrs = Math.floor(mins / 60);
+        if (hrs < 24) return `${hrs} 小时前`;
+        const days = Math.floor(hrs / 24);
+        if (days < 30) return `${days} 天前`;
+        const months = Math.floor(days / 30);
+        if (months < 12) return `${months} 个月前`;
+        const years = Math.floor(days / 365);
+        return `${years} 年前`;
+      }
+
+      function esc(s) {
+        const div = document.createElement('div');
+        div.textContent = s;
+        return div.innerHTML;
+      }
+    })();
+  </script>
+</body>
+</html>
